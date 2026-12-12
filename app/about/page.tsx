@@ -36,13 +36,13 @@ const experience: TimelineItem[] = [
   {
     title: "AI Champion Advanced Course",
     description: "AI Education Assistant Instructor (Part-time)",
-    period: "2026.05 ~ Present",
+    period: "2026.05 ~ 2026.11",
     logo: publicPath("/images/about/ai-champion.png"),
     logoAlt: "AI Champion logo",
     activities: [
-      "공무원·공공기관 종사자 대상 AI 실전 역량 강화 교육 보조",
-      "RAG, MCP, AI Agent 실습 과정 멘토링 및 질의응답 지원",
-      "바이브 코딩 실습 보조 및 워크플로우 설계 지원",
+      "공무원·공공기관 종사자 대상 AI 실습 지원 (MCP, AI 에이전트)",
+      "바이브 코딩 실습 지원: 웹 서비스 제작부터 Vercel·Render·Supabase 배포까지",
+      "운영체제·설치 버전마다 다른 오류를 환경부터 확인해 해결",
     ],
   },
   {
@@ -52,14 +52,26 @@ const experience: TimelineItem[] = [
     logo: publicPath("/images/about/tobe-system.png"),
     logoAlt: "TOBE System logo",
     activities: [
-      "MES 웹 개발 및 운영 유지보수",
-      "Spring Boot WAR 배포, HTTPS 구성, Cafe24 서버 운영",
-      "현장 네트워크 인프라 구성 및 폐쇄망 온프레미스 배포 경험",
+      "제조 MES 개발: 자재·재고, 생산·출하, 사용자·권한, 리포팅",
+      "Cafe24 원격 서버에 서비스 배포·관리, HTTPS 구성",
+      "원격 접속이 안 되는 고객사 현장 방문 설치 (Windows Server, JDK, DB 스크립트 적용)",
+      "고객 문의 대응: 로그로 원인을 좁혀 해결",
+      "방화문 MES 패키지 기획·설계·개발 주도, 4개사 계약·교육·커스터마이징",
+      "패키지 DB를 MS-SQL에서 MariaDB로 전환",
+      "현장 네트워크와 장비 구축: Cisco 무선 AP, PDA, 바코드 프린터",
     ],
   },
 ];
 
 const certifications: CertificationItem[] = [
+  {
+    title: "CKA",
+    issuer: "The Linux Foundation",
+    date: "2026.12",
+    logo: publicPath("/images/about/cka.svg"),
+    logoAlt: "CKA certification logo",
+    logoClassName: "object-contain p-1",
+  },
   {
     title: "정보처리기사",
     issuer: "HRDK",
@@ -91,7 +103,7 @@ const training: TimelineItem[] = [
     period: "2025.07 ~ 2025.08",
     logo: publicPath("/images/about/gyeonggi-job-foundation.png"),
     logoAlt: "Gyeonggi Job Foundation logo",
-    activities: ["AWS 중심 인프라 설계 및 운영, ECS·RDS·ALB·VPC·Terraform 실습"],
+    activities: ["AWS 중심 인프라 설계 및 운영, ECS·RDS·ALB·VPC 실습"],
   },
   {
     title: "Programmers",
@@ -132,7 +144,7 @@ function TimelineCard({ item }: { item: TimelineItem }) {
             {item.activities.map((activity) => (
               <li key={activity} className="flex items-start text-xs leading-5 text-muted-foreground">
                 <span className="mr-2 text-primary">•</span>
-                <span>{activity}</span>
+                <span className="break-keep">{activity}</span>
               </li>
             ))}
           </ul>
@@ -184,8 +196,8 @@ export default function AboutPage() {
           </div>
         </div>
         <Link
-          href={publicPath("/files/portfolio.pdf")}
-          download
+          href={publicPath("/files/imjeongwoo-portfolio.pdf")}
+          download="임정우_포트폴리오.pdf"
           className="group inline-flex shrink-0 items-center gap-3 rounded-full border border-border bg-background px-4 py-2 text-sm font-medium transition-colors hover:border-foreground sm:mt-5"
         >
           <span>Portfolio</span>
@@ -212,7 +224,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="Certifications.">
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {certifications.map((item) => (
             <div key={item.title} className="rounded-lg border border-border bg-card p-4 transition-colors hover:bg-accent/10">
               <div className="flex items-center gap-3">

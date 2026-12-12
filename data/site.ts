@@ -48,9 +48,10 @@ export const techStacks = [
 ];
 
 export type ProjectImage = {
-  src: string;
+  src?: string;
   alt: string;
   caption?: string;
+  placeholder?: boolean;
 };
 
 export type ProjectTroubleshooting = {
@@ -58,6 +59,27 @@ export type ProjectTroubleshooting = {
   rootCause: string;
   action: string;
 };
+
+// 사이드바에 로고 + 명칭으로 노출되는 기술 스택 항목 (핸드오프 5번 규칙)
+export type ProjectStackItem = {
+  name: string;
+  logo: string; // /images/tech/*.svg
+  sub?: string; // 묶음 표기용 (예: AWS ECS·ECR·ALB·RDS·VPC)
+};
+
+export type ProjectResult = {
+  label: string;
+  value: string;
+};
+
+// 레포가 여러 개(프론트/백엔드/인프라)일 때 역할 라벨 + 링크. url 없으면 확인 대기 칩.
+export type ProjectRepo = {
+  label: string; // 역할 (Frontend / Backend / Infra 등)
+  url?: string;
+};
+
+// 아직 사실 확인이 안 된 필드 키. 페이지에서 "확인 필요" 플레이스홀더로 렌더됩니다.
+export type ProjectPendingKey = "problem" | "team" | "security" | "results";
 
 export type Project = {
   slug: string;
@@ -76,209 +98,305 @@ export type Project = {
   troubleshooting: ProjectTroubleshooting[];
   learnings: string[];
   nextSteps?: string[];
+  // --- 상세 페이지 리팩터링(핸드오프 2·3번)용 필드 ---
+  teamTag?: string; // 상위 태그 (과정명 · 개인/팀)
+  lead?: string; // 한 줄 설명
+  personalPeriod?: string; // 팀 프로젝트 이후 개인 재작업 기간
+  problem?: string; // 문제 정의 한 줄
+  team?: string; // 팀 구성/인원 (Overview)
+  stack?: ProjectStackItem[]; // 로고 + 명칭 스택
+  repos?: ProjectRepo[]; // 프론트/백엔드/인프라 등 다중 레포
+  security?: string[]; // Architecture > Security 서브섹션
+  results?: ProjectResult[]; // 결과·성과 지표
+  pending?: ProjectPendingKey[]; // 확인 대기 중인 필드
+  architectureImage?: { src: string; alt: string; caption: string; width: number; height: number }; // Architecture 본문 폭 구성도
 };
 
 export const projects: Project[] = [
   {
-    slug: "spring-petclinic-msa",
-    title: "Petclinic MSA",
-    date: "2025-09",
-    period: "2025.09 ~ 진행중",
-    meta: "Spring PetClinic 오픈소스 기반 개인 프로젝트",
+    slug: "k8s-ha",
+    title: "k8s HA 장애 테스트",
+    date: "2026-12",
+    period: "2026.12",
+    meta: "개인 프로젝트",
     summary:
-      "Spring PetClinic 오픈소스를 MSA 구조로 전환하고, AWS 기반 3-tier 인프라와 배포 자동화 흐름을 설계하는 프로젝트입니다.",
-    coverImage: publicPath("/images/projects/petclinic-cover.svg"),
-    github: "https://github.com/imjwoo/spring-petclinic-microservices",
-    tech: [
-      "Spring Boot",
-      "Docker",
-      "AWS ECS",
-      "ECR",
-      "ALB",
-      "Auto Scaling",
-      "Terraform",
-      "GitHub Actions",
-      "Prometheus",
-      "Grafana",
+      "고객사 서버 장애를 가정해 Kubernetes HA 클러스터를 직접 구성하고, 장애를 내서 멈춘 시간과 데이터 유실을 측정했습니다.",
+    coverImage: publicPath("/images/projects/k8s-ha-cover.svg"),
+    github: "https://github.com/imjwoo/k8s-ha",
+    teamTag: "개인 프로젝트",
+    lead: "서버·DB 이중화 구성과 장애 테스트",
+    problem:
+      "고객사 서버 장애를 가정해 Kubernetes HA 클러스터를 직접 구성하고, 장애를 내서 멈춘 시간과 데이터 유실을 측정했습니다.",
+    repos: [{ label: "GitHub", url: "https://github.com/imjwoo/k8s-ha" }],
+    tech: ["Kubernetes", "kubeadm", "keepalived", "HAProxy", "CloudNativePG", "PostgreSQL", "Spring Boot", "Python"],
+    stack: [
+      {
+        name: "Kubernetes",
+        logo: publicPath("/images/tech/kubernetes.svg"),
+        sub: "v1.36 · kubeadm · stacked etcd 3대 · Calico",
+      },
+      {
+        name: "HA · LB",
+        logo: publicPath("/images/tech/shell.svg"),
+        sub: "keepalived(VIP) · HAProxy",
+      },
+      {
+        name: "Database",
+        logo: publicPath("/images/tech/postgresql.svg"),
+        sub: "CloudNativePG 1.30 · PostgreSQL 18 · 동기 복제",
+      },
+      {
+        name: "App",
+        logo: publicPath("/images/tech/python.svg"),
+        sub: "Spring Boot 작업 이력 API · Python 부하 스크립트",
+      },
     ],
     role: [
-      "Spring PetClinic 구조 분석 및 서비스 단위 분리",
-      "ECS Fargate 기반 컨테이너 실행 환경 설계",
-      "Blue-Green, Canary 배포 전략 실험",
-      "Terraform 기반 인프라 코드화",
+      "Mac 1대 위 VM 5대(Ubuntu 24.04)에 kubeadm으로 control plane 3대, worker 2대 클러스터를 직접 구성했습니다.",
+      "노드 준비(커널 설정, containerd, kubeadm)와 HAProxy·keepalived 설치를 셸 스크립트로 작성했습니다.",
+      "CloudNativePG로 PostgreSQL Primary 1대와 Standby 1대를 동기 복제로 구성하고, 작업 이력 API(Spring Boot)를 Pod 2개로 배포했습니다.",
+      "초당 5건 저장 요청을 보내는 Python 스크립트로 장애 중 저장이 멈춘 시간과 유실을 측정했습니다. 장애 테스트는 모두 10회입니다.",
     ],
     architecture: [
-      "VPC를 Public/Private Subnet으로 분리하고 ALB를 통해 서비스 트래픽을 진입시킵니다.",
-      "각 서비스 컨테이너는 ECS Fargate에서 실행되며, 배포 이미지는 ECR에 저장합니다.",
-      "GitHub Actions에서 이미지 빌드와 ECS 서비스 업데이트를 자동화하는 구조를 목표로 합니다.",
-      "Prometheus와 Grafana를 붙여 서비스 상태와 배포 이후 지표를 관찰할 수 있도록 확장할 예정입니다.",
+      "keepalived + HAProxy: 접속 주소를 VIP 하나로 고정하고, HAProxy가 /readyz 검사로 죽은 apiserver를 2초 간격으로 제외합니다. 온프레미스에는 NLB가 없어 직접 구성했습니다.",
+      "stacked etcd 3대: 3대 중 2대(과반)만 살아 있으면 클러스터 쓰기가 유지됩니다. 2대로 구성하면 1대만 죽어도 과반을 잃어 이중화 효과가 없습니다.",
+      "CloudNativePG: Primary 장애 감지, Standby 승격, 서비스 주소 전환을 operator가 자동으로 처리합니다. 앱은 항상 Primary를 가리키는 mes-db-rw로 연결합니다.",
+      "동기 복제: \"저장됨\" 응답 전에 Standby에도 기록해 응답 후 유실 0건을 목표로 했습니다. Standby가 없으면 비동기로 바꿔 쓰기를 계속 받습니다.",
+      "Pod 분산(anti-affinity): DB 2대와 앱 2개를 반드시 다른 노드에 배치해, 노드 1대 장애로 둘 다 잃지 않게 했습니다.",
+      "requestId 멱등키: 실패 응답을 받고 다시 보내도 같은 요청은 한 번만 저장되도록 했습니다. 장애 중에는 \"실패했지만 실제로는 저장된\" 요청이 생기며, 장애 테스트에서 3건을 확인했습니다.",
     ],
-    images: [
-      {
-        src: publicPath("/images/projects/petclinic-architecture.svg"),
-        alt: "Petclinic MSA architecture placeholder",
-        caption: "Architecture draft",
-      },
-      {
-        src: publicPath("/images/projects/petclinic-deployment.svg"),
-        alt: "Petclinic deployment flow placeholder",
-        caption: "Deployment flow",
-      },
-    ],
+    images: [],
+    architectureImage: {
+      src: publicPath("/images/projects/k8s-ha-architecture.png"),
+      alt: "MacBook 1대 위 VM 5대로 만든 Kubernetes HA 클러스터 구성도",
+      caption: "Kubernetes HA 클러스터 구성 (VIP · control plane 3대 · worker 2대 · PostgreSQL 동기 복제)",
+      width: 2272,
+      height: 904,
+    },
     keyWork: [
-      "Spring PetClinic 오픈소스를 MSA 구조로 전환",
-      "GitHub Actions를 활용한 Blue-Green 및 Canary 배포 흐름 구현",
-      "AWS 3-tier 아키텍처 구성 및 Auto Scaling 적용",
-      "ECR/ECS 기반 컨테이너 오케스트레이션 구성",
-      "Terraform IaC로 인프라 전체 코드화",
-      "Prometheus + Grafana 모니터링 구성 예정",
-      "Azure, NCP 동일 환경 배포를 고려한 멀티 클라우드 확장 설계",
+      "HAProxy 중단: VIP가 다른 control plane으로 옮겨 약 5초 안에 복구됐습니다.",
+      "apiserver 중단: VIP는 그대로 두고 HAProxy가 다른 apiserver로 전달해, 조회 실패는 1회였습니다.",
+      "control plane 전원 차단: 약 10초 뒤 안정됐고, etcd 2대로 쓰기에 성공했습니다. 재부팅 후 데이터 동기화도 확인했습니다.",
+      "DB Primary Pod 삭제 3회: 저장이 22~27초 멈췄습니다. 대부분은 Primary가 두 대가 되는 split-brain을 막으려고 옛 Primary의 lease(15초)가 끝나길 기다린 시간(약 18초)이었습니다.",
+      "DB Primary 노드 전원 차단 3회: 저장이 72~79초 멈췄습니다. NotReady 판정까지 43~51초를 기다린 뒤 승격이 시작됐고, 그동안 요청의 절반은 죽은 노드의 앱으로 가서 타임아웃이 났습니다.",
+      "WHERE 없는 DELETE: Standby도 같은 시각에 0건이 되어 이중화로는 막을 수 없었습니다. pg_dump 백업에서 복구해 저장 재개까지 2분 7초가 걸렸고, 백업 이후 저장된 1,227건은 복구하지 못했습니다.",
     ],
     troubleshooting: [
       {
-        problem:
-          "ECS Fargate 배포 시 태스크가 Target Group Health Check에서 Unhealthy 상태를 반복하며 롤백되었습니다.",
+        problem: "장애 테스트 중 약 3분간 kubectl 조회가 실패하고 apiserver 3대가 모두 재시작됐습니다.",
         rootCause:
-          "ALB에서 컨테이너 포트 8080으로 접근하는 보안 그룹 인바운드 규칙이 누락되었고, Spring Security가 /actuator/health 요청을 401로 차단했습니다.",
+          "호스트 메모리 부족(스왑 5.8GB)으로 etcd 응답 지연 경고가 1,000건 이상 쌓였고, keepalived 타이머도 밀렸습니다.",
         action:
-          "ALB 보안 그룹에서 컨테이너 포트 접근을 허용하고, health check URL은 permitAll()로 예외 처리해 무중단 배포 파이프라인을 안정화했습니다.",
+          "etcd·keepalived 로그로 원인을 확인하고 이 시간대를 장애 테스트 결과와 분리해 기록했습니다. 같은 3분 동안 앱 저장은 계속 동작해, 데이터 경로가 apiserver를 거치지 않는다는 것도 확인했습니다.",
+      },
+      {
+        problem: "노드가 복귀하고 3분 뒤, 이미 정상인데도 503 응답이 5건 나왔습니다.",
+        rootCause: "앱이 첫 요청 때 DB 커넥션 풀을 만들고, 첫 연결이 3초 제한을 넘겼습니다.",
+        action:
+          "커넥션 풀 상태(total=0)로 원인을 확인했습니다. readiness에 DB 확인을 넣으면 DB failover 때 앱 2개가 모두 빠지기 때문에 채택하지 않았습니다. 풀을 기동 시 미리 만드는 수정은 아직 적용하지 않았습니다.",
+      },
+      {
+        problem: "DB가 복구된 뒤에도 장애 중 실패한 요청은 저장되지 않고 남지 않았습니다.",
+        rootCause: "대기열이 없어 각 요청이 커넥션을 3초 기다리다 503으로 끝났습니다. 503 응답 시간 중앙값은 3.0초였습니다.",
+        action: "같은 requestId로 재시도해 모두 저장했고, 중복 저장은 0건이었습니다.",
       },
     ],
+    results: [
+      { label: "장애 테스트", value: "10회 (control plane 3회 · DB 6회 · 백업 복구 1회)" },
+      { label: "DB 데이터 유실", value: "\"저장됨\" 응답 후 유실 0건 · 재시도 중복 0건 (6회)" },
+      { label: "control plane 장애", value: "전원 차단 후 약 10초 뒤 안정" },
+      { label: "DB Pod 삭제", value: "저장 중단 22~27초" },
+      { label: "DB 노드 전원 차단", value: "저장 중단 72~79초" },
+      { label: "백업 복구", value: "2분 7초 · 백업 이후 1,227건 손실" },
+    ],
     learnings: [
-      "배포 자동화는 애플리케이션 설정, 네트워크, 헬스 체크 정책이 함께 맞아야 안정적으로 동작합니다.",
-      "MSA 전환은 서비스 분리 자체보다 운영 경계와 관찰 지표를 함께 설계하는 것이 중요했습니다.",
+      "이중화는 서버가 멈추는 장애는 버텼지만, 잘못된 DELETE처럼 데이터를 지우는 사고는 Standby에도 그대로 복제됐습니다. 이중화와 백업은 막는 장애가 다릅니다.",
+      "같은 DB 장애라도 Pod 삭제는 22~27초, 노드 전원 차단은 72~79초 멈췄습니다. 장애를 알아차리는 데 걸리는 시간이 전체 중단 시간을 크게 좌우했습니다.",
+      "결과를 응답 로그와 DB 양쪽으로 대조해야 \"실패했지만 실제로는 저장된\" 요청까지 찾을 수 있었습니다.",
     ],
     nextSteps: [
-      "모니터링 대시보드 구성",
-      "Canary 배포 단계별 검증 기준 정리",
-      "NCP 또는 Azure 환경으로 동일 구조 배포 실험",
+      "노드 준비 스크립트를 Ansible playbook으로 전환",
+      "WAL 아카이빙 기반 PITR로 사고 직전 시점까지 복구",
+      "etcd 스냅샷 백업과 복구",
+      "control plane 2대 동시 장애",
     ],
   },
   {
     slug: "kickytime",
     title: "Kickytime",
     date: "2025-08",
-    period: "2025.07 ~ 2025.08",
+    period: "2025.08 · 2주",
     meta: "경기도 일자리재단 클라우드 운영자 과정 팀 프로젝트",
     summary:
       "풋살 매칭 플랫폼을 AWS 3-tier 아키텍처 위에 배포하고, ECS Fargate와 GitHub Actions 기반 CI/CD를 구성한 팀 프로젝트입니다.",
-    coverImage: publicPath("/images/projects/kickytime-cover.svg"),
+    coverImage: publicPath("/images/projects/kickytime-cover.png"),
     github: "https://github.com/imjwoo/next-kickytime-server",
+    teamTag: "경기도 일자리재단 클라우드 운영자 과정 · 팀 프로젝트",
+    lead: "풋살 매칭 플랫폼 · Kickytime",
+    team: "5명",
+    personalPeriod: "2026.07.30 ~ 2026.08.13",
+    repos: [
+      { label: "Frontend", url: "https://github.com/imjwoo/next-kickytime-front" },
+      { label: "Backend", url: "https://github.com/imjwoo/next-kickytime-server" },
+    ],
     tech: [
-      "AWS ECS",
+      "AWS ECS Fargate",
       "ECR",
       "ALB",
       "RDS",
+      "S3",
+      "CloudFront",
+      "Cognito",
       "VPC",
       "NAT Gateway",
-      "Terraform",
+      "Systems Manager",
+      "CloudWatch",
+      "SNS",
       "GitHub Actions",
       "Docker",
       "Spring Boot",
-      "MySQL",
+      "PostgreSQL",
+    ],
+    stack: [
+      {
+        name: "Application",
+        logo: publicPath("/images/tech/spring-boot.svg"),
+        sub: "Java · Spring Boot · Security · JPA · React · TypeScript · Vite",
+      },
+      {
+        name: "AWS Infrastructure",
+        logo: publicPath("/images/tech/aws.svg"),
+        sub: "VPC · ALB · RDS · S3 · CloudFront · Route 53 · Cognito · IAM · SSM",
+      },
+      {
+        name: "Container",
+        logo: publicPath("/images/tech/docker.svg"),
+        sub: "Docker · ECR · ECS Fargate · EC2 Auto Scaling · Blue/Green · Circuit Breaker",
+      },
+      {
+        name: "CI/CD",
+        logo: publicPath("/images/tech/github-actions.svg"),
+        sub: "GitHub Actions · OIDC · Buildx(ARM64) · semantic-release · GitLab Flow · PR",
+      },
+      {
+        name: "Monitoring & Operations",
+        logo: publicPath("/images/tech/cloudwatch.svg"),
+        sub: "CloudWatch · Health Check · Budgets · SNS · Slack · Cost Explorer",
+      },
     ],
     role: [
-      "AWS 3-tier 아키텍처 설계 및 구축",
-      "ECS Fargate 기반 컨테이너 배포",
-      "GitHub Actions CI/CD 파이프라인 구성",
-      "RDS, ALB, Target Group, 보안 그룹 구성",
+      "[팀 프로젝트] ECR·ECS를 만들고 GitHub Actions 빌드·배포 워크플로를 작성했습니다. Cognito를 만들어 프론트 로그인·로그아웃을 연동했고, 참여 매칭 조회 API와 JUnit 테스트를 맡았습니다.",
+      "[팀 협업] GitLab Flow(feature → develop → main)로 main·develop 직접 push를 막고 1명 이상 리뷰 승인 후 병합해, 2주 동안 PR 74개(백엔드 42, 프론트 32)를 병합했습니다.",
+      "[개인 재배포] 남아 있던 아키텍처 문서와 소스 코드를 기준으로 VPC부터 서비스 계층까지 AWS 리소스의 생성 순서와 의존성을 직접 복원했습니다.",
+      "[개인 운영 검증] ECS Fargate Blue/Green 배포, 의도적 실패 배포, Circuit Breaker 자동 롤백 및 실제 서비스 태스크 정의 검증을 수행했습니다.",
+      "[개인 비용 관리] AWS Budgets와 SNS를 Email·SMS·Slack에 연결하고 Cost Explorer로 비용을 확인한 뒤, 의존성 역순으로 유료 리소스를 정리했습니다.",
     ],
     architecture: [
-      "VPC 내부를 Public Subnet과 Private Subnet으로 분리했습니다.",
-      "ALB는 Public Subnet에 배치하고, 애플리케이션 컨테이너와 RDS는 Private 영역 중심으로 구성했습니다.",
-      "GitHub Actions에서 Docker 이미지를 빌드한 뒤 ECR에 푸시하고 ECS 서비스를 업데이트하는 흐름을 구성했습니다.",
-      "Terraform으로 반복 가능한 인프라 구성을 목표로 IaC 구조를 정리했습니다.",
+      "[팀 설계·개인 복원] 2개 가용 영역에 Public, Private App, Private DB 서브넷을 분리했습니다. 인터넷 진입점인 ALB만 Public Subnet에 두고 ECS 태스크와 RDS는 Private Subnet에 배치했습니다.",
+      "프론트엔드는 S3 정적 파일과 CloudFront로 제공하고, /api/* 요청은 CloudFront의 ALB 오리진을 통해 백엔드로 전달했습니다.",
+      "Private App Subnet의 ECS 태스크는 NAT Gateway를 통해 ECR 이미지와 외부 의존성에 접근하며, 외부에서 태스크로 직접 들어오는 경로는 두지 않았습니다.",
+      "ALB는 Blue/Green 대상 그룹 두 개를 사용합니다. 현재 프로덕션 트래픽을 받는 그룹과 새 태스크를 검증하는 그룹의 역할은 배포할 때마다 교대합니다.",
+      "GitHub Actions가 이미지를 ECR에 푸시하고 새 태스크 정의를 등록한 뒤 ECS 서비스를 배포합니다. 배포 후에는 기대한 태스크 정의 ARN과 실제 서비스 ARN을 비교합니다.",
+      "Cognito Hosted UI와 Authorization Code + PKCE로 SPA 로그인 콜백을 처리하고, 백엔드는 JWT를 검증한 뒤 사용자 정보를 PostgreSQL에 동기화합니다.",
     ],
     images: [
       {
-        src: publicPath("/images/architecture-preview.png"),
-        alt: "Kickytime AWS architecture",
-        caption: "AWS 3-tier architecture",
+        alt: "Kickytime AWS 아키텍처 이미지 첨부 예정",
+        caption: "AWS 아키텍처 구성도",
+        placeholder: true,
       },
       {
-        src: publicPath("/images/projects/kickytime-deployment.svg"),
-        alt: "Kickytime deployment flow placeholder",
-        caption: "CI/CD deployment flow",
+        alt: "ECS Blue/Green 배포 상태 이미지 첨부 예정",
+        caption: "ECS Fargate Blue/Green 정상 배포와 대상 그룹 전환",
+        placeholder: true,
+      },
+      {
+        alt: "GitHub Actions 배포 파이프라인 이미지 첨부 예정",
+        caption: "GitHub Actions → ECR → ECS 배포 파이프라인",
+        placeholder: true,
+      },
+      {
+        alt: "Cost Explorer 비용 결과 이미지 첨부 예정",
+        caption: "재배포 기간 Cost Explorer 비용 결과",
+        placeholder: true,
       },
     ],
+    security: [
+      "[팀 설계·개인 복원] ALB SG → App SG → RDS SG로 허용 주체를 연결해 인터넷에서 애플리케이션과 데이터베이스로 직접 접근할 수 없도록 구성했습니다.",
+      "EC2 운영 단계에서는 SSH 포트를 열지 않고 Systems Manager를 사용했으며, Private RDS 점검도 SSM 포트 포워딩으로 수행했습니다.",
+      "GitHub Actions의 AWS 접근은 장기 액세스 키 의존도를 줄이기 위해 IAM OIDC 공급자와 배포 역할을 구성했습니다.",
+      "DB 접속 정보는 Systems Manager Parameter Store의 SecureString으로 관리하고 ECS Task Execution Role이 실행 시점에 읽도록 분리했습니다.",
+      "Cognito 앱 클라이언트는 Client Secret을 두지 않는 SPA 방식과 Authorization Code + PKCE를 사용했습니다.",
+    ],
     keyWork: [
-      "AWS 3-tier 아키텍처 설계 및 구축",
-      "VPC, Public/Private Subnet 분리",
-      "ECS Fargate 기반 컨테이너 배포 및 서비스 운영",
-      "ECR 이미지 빌드 후 ECS 자동 배포",
-      "ALB와 Target Group 구성으로 트래픽 분산 처리",
-      "RDS MySQL 프라이빗 서브넷 배포 및 보안 그룹 설정",
-      "Transit Gateway를 활용한 VPC 간 통신 설계 시도",
+      "기존 문서와 코드를 대조해 VPC, 6개 서브넷, IGW, NAT Gateway, 라우팅 테이블, 보안 그룹, RDS Subnet Group을 의존 순서대로 재구성했습니다.",
+      "RDS PostgreSQL과 Cognito User Pool·App Client·Hosted UI를 다시 만들고 로컬 로그인부터 CloudFront 배포 환경의 종단 테스트까지 확인했습니다.",
+      "EC2 Auto Scaling Group 2개와 SSM Run Command 배포를 먼저 재현한 뒤, 동일 이미지를 ECS Fargate 서비스로 전환했습니다.",
+      "ECS 서비스에 Blue/Green 대상 그룹, 상태 확인, 5분 Bake time, 120초 Health grace period, Desired task 2개를 적용했습니다.",
+      "오류가 있는 태스크 정의를 의도적으로 배포해 Circuit Breaker가 새 환경을 중단하고 기존 환경으로 자동 롤백하는 흐름을 검증했습니다.",
+      "GitHub Actions 배포 후 서비스가 실제로 실행 중인 태스크 정의 ARN을 재확인하도록 워크플로를 보완했습니다.",
+      "AWS Budgets → SNS Topic → Email·SMS·Amazon Q Developer Slack 알림 경로를 구성하고 테스트 메시지 수신을 검증했습니다.",
+      "Cost Explorer로 실습 기간 비용을 서비스별로 확인하고 ECS, ALB, NAT Gateway, RDS, EIP 등 유료 리소스를 의존성 역순으로 삭제했습니다.",
     ],
     troubleshooting: [
       {
-        problem:
-          "관리형 DB(Aiven) 연동 시 데이터베이스에 한국 시간보다 9시간 느린 UTC 기준으로 데이터가 저장되었습니다.",
-        rootCause:
-          "클라우드 데이터베이스 전역 설정과 Docker 컨테이너 내부 JVM 타임존이 기본값 UTC로 유지되어 발생한 문제였습니다.",
-        action:
-          "Aiven 전역 설정을 변경하고 Dockerfile에 TZ=Asia/Seoul 환경변수를 주입해 인프라 전반의 타임존 기준을 KST로 맞췄습니다.",
+        problem: "[팀 프로젝트] main에 병합하기 전에 develop에서 배포를 미리 확인할 수 없었습니다.",
+        rootCause: "workflow_run은 기본 브랜치(main)에 있는 워크플로만 실행하는데, 당시 main에는 워크플로 파일이 없었습니다.",
+        action: "개인 저장소를 만들어 배포 워크플로를 따로 테스트했습니다. 팀 저장소는 main push로 빌드하고, 끝나면 repository_dispatch로 같은 커밋을 배포하도록 나눴습니다.",
       },
+      {
+        problem: "[팀 프로젝트] ECS 태스크가 exec format error로 뜨지 않았습니다.",
+        rootCause: "태스크는 ARM64에서 실행되는데, GitHub Actions 러너가 이미지를 기본값인 amd64로 빌드했습니다.",
+        action: "Buildx로 linux/arm64 이미지를 빌드하고 태스크 정의에 runtimePlatform: ARM64를 명시했습니다. 푸시 직후 이미지 아키텍처를 검사해 다르면 배포 전에 멈추도록 했습니다.",
+      },
+      {
+        problem: "CloudFront로 접속하면 프론트 화면은 열렸지만 /api 요청이 502로 실패했습니다.",
+        rootCause: "ALB에는 HTTP:80 리스너만 있었는데 CloudFront의 ALB 오리진 프로토콜이 HTTPS로 설정되어 연결 방식이 일치하지 않았습니다.",
+        action: "CloudFront의 Origin Protocol을 ALB 리스너와 같은 HTTP로 맞춰 복구했습니다. ALB에 인증서와 HTTPS 리스너를 붙여 이 구간까지 암호화하는 작업은 Terraform으로 다시 구성할 때 진행할 예정입니다.",
+      },
+      {
+        problem: "ECS 서비스 생성 시 Deployment Circuit Breaker가 동작했고 CloudWatch에는 애플리케이션 로그가 남지 않았습니다.",
+        rootCause: "컨테이너가 로그를 출력할 단계까지 기동하지 못했고, 태스크 정의의 DB 이름이 실제 RDS 데이터베이스 postgres와 달라 시작 직후 종료되었습니다.",
+        action: "중지된 태스크의 종료 사유와 서비스 이벤트를 먼저 확인해 설정 불일치를 찾았고, Parameter Store의 DB URL을 수정한 새 태스크 정의로 정상 배포했습니다.",
+      },
+      {
+        problem: "실패 테스트 후 서비스는 정상 롤백됐지만 CI가 이를 성공으로 판단하거나 잘못된 태스크 정의를 다음 배포 기준으로 선택할 위험이 있었습니다.",
+        rootCause: "서비스 안정화만 확인하면 롤백된 이전 버전도 stable이며, 태스크 정의 family의 latest revision은 실제 서비스 중인 revision과 다를 수 있습니다.",
+        action: "배포 기준을 latest revision이 아닌 현재 서비스의 태스크 정의로 변경하고, 배포 후 기대 ARN과 실제 서비스 ARN이 다르면 실패하도록 검증 단계를 추가했습니다.",
+      },
+      {
+        problem: "ECS 배포는 성공했지만 GitHub Actions deploy-ecs 작업이 약 10분에 실패로 표시되었습니다.",
+        rootCause: "태스크 상태 확인, 120초 유예 기간, ALB 헬스 체크, 5분 Bake time이 누적되어 워크플로 timeout 10분을 넘었습니다.",
+        action: "ECS 배포 이벤트와 대상 그룹 상태로 허위 실패임을 확인하고, 워크플로 제한 시간과 상태 출력 기준을 실제 배포 소요 시간에 맞게 조정했습니다.",
+      },
+      {
+        problem: "Private RDS는 인터넷에서 직접 접근할 수 없어 DBeaver 연결이 타임아웃됐습니다.",
+        rootCause: "RDS가 Private DB Subnet에 있고 보안 그룹도 App SG에서 오는 5432 트래픽만 허용해 로컬 PC에서 직접 도달할 경로가 없었습니다.",
+        action: "SSM 관리형 EC2를 경유한 로컬 포트 포워딩으로 DB를 점검하고, RDS를 Public으로 변경하거나 0.0.0.0/0에 개방하지 않았습니다.",
+      },
+      {
+        problem: "semantic-release가 main에 CHANGELOG와 버전 커밋을 직접 푸시하면서 보호 브랜치 규칙과 충돌했습니다.",
+        rootCause: "릴리스 자동화의 직접 push 방식과 PR을 강제하는 저장소 정책이 서로 다른 변경 경로를 요구했습니다.",
+        action: "Git 태그와 GitHub Release는 유지하되 저장소 파일을 직접 커밋하는 플러그인을 제거해 보호 브랜치 정책을 지키도록 정리했습니다.",
+      },
+    ],
+    results: [
+      { label: "재배포 범위", value: "프론트 → 인증 → ALB → ECS → RDS 종단 테스트 완료" },
+      { label: "가용성 검증", value: "2 AZ · Desired task 2 · Blue/Green 전환" },
+      { label: "장애 복구", value: "의도적 실패 후 Circuit Breaker 자동 롤백 확인" },
+      { label: "정상 배포 시간", value: "약 8분 44초 (Bake time 5분 포함)" },
+      { label: "비용", value: "2026.08.07 ~ 08.13 재배포 구간 US$10.31" },
+      { label: "알림", value: "Budget → SNS → Email·SMS·Slack 전달 검증" },
     ],
     learnings: [
-      "클라우드 배포에서 시간 기준은 애플리케이션, 컨테이너, DB 설정을 함께 맞춰야 합니다.",
-      "팀 프로젝트에서도 인프라 변경 사항은 Terraform처럼 재현 가능한 형태로 남겨야 운영 리스크가 줄어듭니다.",
+      "리소스 생성보다 현재 트래픽이 어느 대상 그룹과 태스크 정의를 가리키는지 증명하는 검증 단계가 운영 자동화에서 더 중요했습니다.",
+      "Blue와 Green은 고정된 대상 그룹 이름이 아니라 배포 시점의 역할이며, 안정 버전과 새 후보 버전이 배포마다 두 그룹을 교대로 사용합니다.",
+      "AWS 콘솔의 성공 상태와 CI 결과가 항상 같지 않으므로 ECS 이벤트, 실행 태스크 ARN, ALB 대상 상태를 함께 확인해야 합니다.",
+      "팀에서 만든 구조와 개인이 재배포하며 개선한 범위를 분리해 기록해야 협업 경험과 개인 운영 역량을 모두 정확하게 설명할 수 있습니다.",
     ],
-  },
-  {
-    slug: "mentoss",
-    title: "Mentoss",
-    date: "2025-06",
-    period: "2025",
-    meta: "멘토링 기반 학습 플랫폼",
-    summary:
-      "멘토와 학습자를 연결하는 서비스로, 강의 탐색, 질문, 메시지, 알림, 프로필 등 학습 커뮤니티 흐름을 다루는 프로젝트입니다.",
-    coverImage: publicPath("/images/projects/mentoss-cover.svg"),
-    github: "https://github.com/1000hyehyang/mentos-frontend",
-    tech: ["React", "Vite", "JavaScript", "MUI", "Axios", "Zustand", "Tiptap", "Spring Boot"],
-    role: [
-      "프론트엔드 라우팅 및 화면 구조 설계",
-      "강의, 질문, 메시지, 프로필 중심 사용자 흐름 구성",
-      "백엔드 API 연동 환경 분리",
-      "에디터 기반 콘텐츠 작성 화면 구성",
-    ],
-    architecture: [
-      "React/Vite 기반 프론트엔드에서 페이지별 라우팅을 구성했습니다.",
-      "로컬 Spring Boot 서버와 배포 서버 API를 환경별로 분리해 연결할 수 있도록 구성했습니다.",
-      "강의 상세, 검색, 질문, 메시지, 마이페이지 등 기능 단위로 화면을 분리했습니다.",
-    ],
-    images: [
-      {
-        src: publicPath("/images/projects/mentoss-architecture.png"),
-        alt: "Mentoss architecture",
-        caption: "Service architecture",
-      },
-      {
-        src: publicPath("/images/projects/mentoss-logo.svg"),
-        alt: "Mentoss logo",
-        caption: "Project identity",
-      },
-    ],
-    keyWork: [
-      "React Router 기반 주요 페이지 라우팅 구성",
-      "강의 등록, 강의 상세, 강의 검색 화면 구성",
-      "질문, 메시지, 알림, 프로필 관련 화면 흐름 정리",
-      "Tiptap 기반 텍스트 에디터 적용",
-      "Axios 기반 API 클라이언트와 환경별 서버 URL 분리",
-    ],
-    troubleshooting: [
-      {
-        problem:
-          "로컬 개발 서버와 배포 서버 주소가 다르기 때문에 API 요청 주소가 환경마다 달라지는 문제가 있었습니다.",
-        rootCause:
-          "프론트엔드 코드에서 API base URL을 고정하면 로컬 테스트와 배포 검증을 반복할 때 설정 변경이 필요했습니다.",
-        action:
-          "환경 변수 기반으로 API URL을 분리해 로컬과 배포 환경을 전환할 수 있는 구조로 정리했습니다.",
-      },
-    ],
-    learnings: [
-      "기능이 많은 서비스일수록 라우팅, 상태, API 계층을 명확히 분리해야 유지보수가 쉬워집니다.",
-      "포트폴리오 프로젝트 상세 페이지에는 화면 이미지와 아키텍처 이미지를 함께 남기면 서비스 맥락을 더 빠르게 전달할 수 있습니다.",
+    nextSteps: [
+      "Terraform으로 전체 인프라를 코드로 다시 구성 (ALB HTTPS 리스너, ECR 이미지 스캔 결과에 따른 배포 차단 포함)",
+      "EKS로 옮겨 배포하고 모니터링 구성",
     ],
   },
 ];

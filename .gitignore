@@ -32,6 +32,10 @@ next-env.d.ts
 .claude/
 reference/
 
+# agent instruction files
+CLAUDE.md
+AGENTS.md
+
 # Cloudflare Worker local configuration and state
 analytics-worker/wrangler.jsonc
 analytics-worker/.wrangler/
