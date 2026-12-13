@@ -229,7 +229,7 @@ function Answer({ topic, posts }: { topic: Topic; posts: HomePost[] }) {
 
 function SuggestionChips({ onPick, compact }: { onPick: (label: string, topic: Topic) => void; compact?: boolean }) {
   return (
-    <div className={cn("flex gap-2", compact ? "flex-nowrap" : "flex-wrap justify-center")}>
+    <div className={cn("flex gap-2", compact ? "flex-nowrap sm:flex-wrap" : "flex-wrap justify-center")}>
       {suggestions.map((item) => (
         <button
           key={item.label}
@@ -344,7 +344,7 @@ export function HomeChat({ posts }: { posts: HomePost[] }) {
               <p className="mb-3 text-xs font-semibold tracking-tight text-primary">IMJW</p>
               <Answer topic={message.topic ?? "unknown"} posts={posts} />
               {message.topic === "unknown" ? (
-                <div className="mt-4">
+                <div className="mt-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   <SuggestionChips onPick={ask} compact />
                 </div>
               ) : null}
@@ -356,7 +356,7 @@ export function HomeChat({ posts }: { posts: HomePost[] }) {
 
       <div className="sticky bottom-0 -mx-2 mt-10 bg-gradient-to-t from-background from-70% to-transparent px-2 pb-6 pt-8">
         {form}
-        <div className="mt-3 overflow-x-auto pb-1">
+        <div className="mt-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SuggestionChips onPick={ask} compact />
         </div>
       </div>
