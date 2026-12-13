@@ -371,7 +371,7 @@ function SimpleList({ items }: { items: string[] }) {
 function TroubleRow({ label, body }: { label: string; body: string }) {
   return (
     <div className="flex flex-col gap-1.5 sm:flex-row sm:gap-4">
-      <span className="inline-flex h-fit shrink-0 items-center rounded-full border border-border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:mt-0.5 sm:w-[92px] sm:justify-center">
+      <span className="inline-flex h-fit w-fit shrink-0 items-center justify-center whitespace-nowrap rounded-full border border-border px-2.5 py-0.5 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:mt-0.5 sm:w-[108px]">
         {label}
       </span>
       <p className="break-keep text-sm leading-7 text-muted-foreground">
