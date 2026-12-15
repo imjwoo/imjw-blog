@@ -110,6 +110,16 @@ export type Project = {
   results?: ProjectResult[]; // 결과·성과 지표
   pending?: ProjectPendingKey[]; // 확인 대기 중인 필드
   architectureImage?: { src: string; alt: string; caption: string; width: number; height: number }; // Architecture 본문 폭 구성도
+  figures?: ProjectFigure[]; // 본문 그림 (공용 포트폴리오 PDF에 있는 그림과 맞춤)
+};
+
+export type ProjectFigure = {
+  section: "architecture" | "key-work" | "results";
+  src: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
 };
 
 export const projects: Project[] = [
@@ -173,6 +183,24 @@ export const projects: Project[] = [
       width: 2272,
       height: 904,
     },
+    figures: [
+      {
+        section: "key-work",
+        src: publicPath("/images/projects/k8s-ha-db-failover.png"),
+        alt: "DB Primary 장애 6회의 저장 중단 시간 막대 그래프. Pod 삭제 21.9~26.7초, 노드 전원 차단 71.8~79.0초",
+        caption: "DB Primary 장애 6회, 저장이 멈춘 시간 (저장 성공 응답 사이의 가장 긴 간격)",
+        width: 1416,
+        height: 756,
+      },
+      {
+        section: "key-work",
+        src: publicPath("/images/projects/k8s-ha-backup-restore.png"),
+        alt: "pg_dump 백업부터 DELETE, 저장 재개까지의 시간 축. 백업 이후 1,227건 손실, 실제 복구 시간 2분 7초",
+        caption: "잘못된 DELETE와 pg_dump 백업 복구 (16:14:59 백업 → 16:21:24 DELETE → 16:23:31 저장 재개)",
+        width: 2368,
+        height: 396,
+      },
+    ],
     keyWork: [
       "HAProxy 중단: VIP가 다른 control plane으로 옮겨 약 5초 안에 복구됐습니다.",
       "apiserver 중단: VIP는 그대로 두고 HAProxy가 다른 apiserver로 전달해, 조회 실패는 1회였습니다.",
@@ -298,6 +326,16 @@ export const projects: Project[] = [
       "ALB는 Blue/Green 대상 그룹 두 개를 사용합니다. 현재 프로덕션 트래픽을 받는 그룹과 새 태스크를 검증하는 그룹의 역할은 배포할 때마다 교대합니다.",
       "GitHub Actions가 이미지를 ECR에 푸시하고 새 태스크 정의를 등록한 뒤 ECS 서비스를 배포합니다. 배포 후에는 기대한 태스크 정의 ARN과 실제 서비스 ARN을 비교합니다.",
       "Cognito Hosted UI와 Authorization Code + PKCE로 SPA 로그인 콜백을 처리하고, 백엔드는 JWT를 검증한 뒤 사용자 정보를 PostgreSQL에 동기화합니다.",
+    ],
+    figures: [
+      {
+        section: "architecture",
+        src: publicPath("/images/projects/kickytime-cicd.png"),
+        alt: "GitHub Actions 파이프라인: 검사, 백엔드 배포(이미지 빌드 → ECR 푸시 → 배포 호출 → ECS·EC2), 프론트 배포(Vite 빌드 → S3 업로드 → CloudFront 무효화)",
+        caption: "GitHub Actions CI/CD 파이프라인 (진한 테두리: 직접 작성한 워크플로)",
+        width: 2368,
+        height: 600,
+      },
     ],
     images: [
       {

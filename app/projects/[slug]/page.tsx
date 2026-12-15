@@ -6,6 +6,7 @@ import { ArrowLeft, ExternalLink, Github } from "lucide-react";
 import {
   getProjectBySlug,
   projects,
+  type ProjectFigure,
   type ProjectPendingKey,
 } from "@/data/site";
 import {
@@ -52,6 +53,9 @@ export default async function ProjectDetailPage({
   const teamTag = project.teamTag ?? project.meta;
   const lead = project.lead ?? project.summary;
   const stack = project.stack;
+
+  const figuresFor = (section: ProjectFigure["section"]) =>
+    project.figures?.filter((figure) => figure.section === section) ?? [];
 
   const showResults = Boolean(project.results?.length) || isPending("results");
 
@@ -170,7 +174,7 @@ export default async function ProjectDetailPage({
             </p>
           ) : null}
 
-          <div className="mt-4 divide-y divide-border">
+          <div className="mt-4">
             {/* Overview. — 담당 역할 + 팀 구성 */}
             <Section id="overview" title="Overview.">
               <SimpleList items={project.role} />
@@ -207,6 +211,8 @@ export default async function ProjectDetailPage({
                 </div>
               ) : null}
 
+              <Figures figures={figuresFor("architecture")} />
+
               {project.images?.length ? (
                 <ProjectImageCarousel images={project.images} />
               ) : null}
@@ -231,6 +237,7 @@ export default async function ProjectDetailPage({
             {/* Key Work. — 구현 상세 */}
             <Section id="key-work" title="Key Work.">
               <SimpleList items={project.keyWork} />
+              <Figures figures={figuresFor("key-work")} />
             </Section>
 
             {/* Troubleshooting. — Problem / Root Cause / Action */}
@@ -348,6 +355,32 @@ function Section({
       </h2>
       <div className="mt-5">{children}</div>
     </section>
+  );
+}
+
+// 본문 그림 — 공용 포트폴리오 PDF와 같은 이미지를 씁니다.
+function Figures({ figures }: { figures: ProjectFigure[] }) {
+  if (!figures.length) return null;
+  return (
+    <div className="mt-8 space-y-8">
+      {figures.map((figure) => (
+        <figure key={figure.src}>
+          <div className="overflow-x-auto rounded-lg border border-border bg-white p-4 sm:p-6">
+            <Image
+              src={figure.src}
+              alt={figure.alt}
+              width={figure.width}
+              height={figure.height}
+              sizes="(min-width: 1024px) 720px, 680px"
+              className="h-auto w-full min-w-[560px]"
+            />
+          </div>
+          <figcaption className="mt-2.5 text-xs text-muted-foreground">
+            {figure.caption}
+          </figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 
