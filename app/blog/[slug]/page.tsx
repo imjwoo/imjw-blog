@@ -7,7 +7,12 @@ import type { BlogContentBlock } from "@/data/site";
 import { posts } from "@/data/site";
 import { formatDate } from "@/lib/utils";
 
+// 게시된 글이 0개여도 정적 빌드(output: export)가 멈추지 않도록 자리표시 경로를 하나 만든다.
+// 이 경로는 아래에서 notFound()로 404가 된다.
+const EMPTY_PLACEHOLDER_SLUG = "_empty";
+
 export function generateStaticParams() {
+  if (posts.length === 0) return [{ slug: EMPTY_PLACEHOLDER_SLUG }];
   return posts.map((post) => ({ slug: post.slug }));
 }
 
