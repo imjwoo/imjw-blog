@@ -10,7 +10,7 @@ export default function ProjectsPage() {
         <h1 className="text-xl font-semibold">Projects.</h1>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-6 sm:grid-cols-2 lg:gap-8">
         {sortedProjects.map((project) => (
           <ProjectCard key={project.slug} project={project} />
         ))}
