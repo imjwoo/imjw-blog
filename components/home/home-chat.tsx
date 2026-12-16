@@ -180,7 +180,6 @@ function Answer({ topic, posts }: { topic: Topic; posts: HomePost[] }) {
     case "stack":
       return (
         <div className="space-y-4">
-          <p className="text-[15px] leading-7">프로젝트나 업무에서 써 본 것만 적었습니다.</p>
           <dl className="space-y-3">
             {stack.map((row) => (
               <div key={row.group} className="grid gap-1.5 sm:grid-cols-[132px_1fr] sm:gap-4">
