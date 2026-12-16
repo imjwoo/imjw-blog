@@ -132,12 +132,12 @@ export const projects: Project[] = [
     summary:
       "집 Windows 데스크톱의 VM 2대에 kubeadm으로 클러스터를 직접 만들고, FastAPI·PostgreSQL 앱을 올려 로그·지표·알림으로 장애를 추적하고 k6로 부하를 측정했습니다.",
     coverImage: publicPath("/images/projects/k8s-lab-cover.png"),
-    github: "",
-    repos: [],
+    github: "https://github.com/imjwoo/kubernetes-operations-lab",
+    repos: [{ label: "FastAPI", url: "https://github.com/imjwoo/kubernetes-operations-lab" }],
     teamTag: "개인 프로젝트",
     lead: "VM 2대 kubeadm 클러스터 · 관측 · 장애 대응 · 부하 측정",
     problem:
-      "관리형 서비스 없이 노드 네트워크부터 앱 배포, 로그·지표·알림까지 직접 구성하고, DB 장애와 디스크 장애를 실제로 추적해 보려고 했습니다.",
+      "관리형 서비스 없이 노드 네트워크부터 앱 배포, 로그·지표·알림까지 직접 구성했습니다. 장애를 재현하고 지표·로그·알림을 대조해 원인과 복구를 확인했습니다.",
     tech: ["Kubernetes", "kubeadm", "containerd", "Flannel", "Helm", "Prometheus", "Grafana", "Loki", "Alloy", "PostgreSQL", "k6", "Tailscale"],
     stack: [
       {
@@ -174,13 +174,13 @@ export const projects: Project[] = [
       "Tailscale: 공유기에 SSH 포트포워딩을 열지 않고, Mac과 각 VM을 Tailnet에 연결해 집 밖에서 접속했습니다. Mac을 휴대폰 핫스팟에 연결한 상태에서 두 VM에 접속되는 것을 확인했습니다.",
       "주소 대역 분리: Pod 10.244.0.0/16, Service 10.96.0.0/12를 집 LAN 대역과 겹치지 않게 정했습니다. 노드 간 Pod 통신은 Flannel VXLAN으로 확인했습니다.",
       "내부 서비스 접속: 앱과 Grafana는 외부에 공개하지 않고, Mac의 SSH 터널과 control plane의 kubectl port-forward로 접속했습니다.",
-      "관측 스택: Alloy·Loki·Grafana·Prometheus를 Helm release 4개로 설치하고 차트 버전을 고정했습니다. 앱과 DB는 직접 작성한 매니페스트로 배포했습니다. 실습용이라 Loki·Prometheus·Grafana에는 영구 저장소를 두지 않았습니다.",
+      "관측 스택: Alloy·Loki·Grafana·Prometheus를 Helm release 4개로 설치하고 차트 버전을 고정했습니다. 앱과 DB는 직접 작성한 매니페스트로 배포했습니다.",
     ],
     images: [],
     architectureImage: {
       src: publicPath("/images/projects/k8s-lab-infra.png"),
       alt: "관리용 Mac에서 공유기 LAN과 Tailnet으로 접속하는 Windows 호스트 위 control plane 1대, worker 1대 구성도",
-      caption: "인프라 구성 · 관리 접근 경로(LAN · Tailnet · 원격 데스크톱)와 노드 구성",
+      caption: "인프라 구성 · 관리 접근 경로(LAN · Tailnet)와 노드 구성",
       width: 2640,
       height: 1224,
     },
@@ -214,12 +214,12 @@ export const projects: Project[] = [
       "DB 중단·복구: PostgreSQL 복제본을 0으로 줄이자 Ready 복제본 수가 1 → 0 → 1로 바뀌었고, FastAPI는 계속 Ready였습니다. 같은 시간대 아이템 조회는 500, 복구 후에는 200이었습니다.",
       "알림: Prometheus 규칙(Ready 복제본 0이 30초 유지)에 따라 Alertmanager가 웹훅으로 11:59:27에 firing, 12:01:57에 resolved를 보냈습니다.",
       "원인 확인: FastAPI 로그에서 PostgreSQL Service 5432 연결 거부(psycopg.OperationalError)를 찾아, 요청이 앱까지 도달한 뒤 DB 연결에서 실패한 것을 확인했습니다.",
-      "데이터 유지: Compose에서는 DB 컨테이너를, Kubernetes에서는 PostgreSQL Pod를 교체한 뒤 기존 아이템이 그대로 조회되는 것을 확인했습니다.",
-      "부하 측정: 데이터 100,001건 상태에서 초당 20건은 1분 동안 p95 628.14ms, 실패·누락 0건이었습니다. 초당 25건은 실행마다 통과와 실패가 갈렸고, 초당 30건은 p95 3.05초, 누락 102건이었습니다. 30건 측정 중 워커의 CPU 경합(vmstat 실행 대기 최대 40)을 확인했습니다.",
+      "데이터 유지: Compose에서는 DB 컨테이너를 교체한 뒤 기존 아이템을 조회했습니다. Kubernetes에서는 같은 로컬 PV를 다시 마운트해 PostgreSQL Pod 교체 후 기존 데이터를 조회했습니다.",
+      "부하 측정: 데이터 100,001건 상태에서 아이템 목록 첫 페이지를 반복 조회했습니다. 초당 20건은 1분 재시험에서 p95 628.14ms, 실패·누락 0건이었고, 25건은 실행마다 결과가 갈렸습니다. 30건에서는 p95 3.05초, 누락 102건과 함께 워커의 CPU 경합 징후(vmstat r 최대 40)를 관측했습니다.",
     ],
     troubleshooting: [
       {
-        problem: "FastAPI Pod가 ErrImageNeverPull로 뜨지 않고, FastAPI와 Loki Pod가 퇴출됐습니다.",
+        problem: "워커 디스크 공간 부족(DiskPressure)으로 FastAPI와 Loki Pod가 퇴출됐고, 새 FastAPI Pod는 ErrImageNeverPull로 시작하지 못했습니다.",
         rootCause:
           "워커 디스크가 부족해 kubelet이 공간을 확보하려고 사용하지 않는 이미지를 지웠습니다. 앱 이미지는 레지스트리 없이 tar로 워커에 넣고 imagePullPolicy: Never로 쓰고 있어서 다시 받을 곳이 없었습니다.",
         action:
@@ -237,17 +237,12 @@ export const projects: Project[] = [
         rootCause: "VMware 브리지 연결은 정상이었지만, Ubuntu의 Netplan에 ens33의 DHCP 설정이 없어 인터페이스가 DOWN이었습니다.",
         action: "가상 NIC → 브리지 대상 → 링크 상태 → DHCP 설정 순서로 확인하고, netplan으로 dhcp4를 켜서 주소를 받았습니다.",
       },
-      {
-        problem: "nginx 테스트 Service로 요청하면 연결이 거부됐습니다.",
-        rootCause: "Service의 targetPort가 8080이었고, nginx는 80에서 듣고 있었습니다.",
-        action: "Pod IP로 직접 요청은 200인 것을 확인한 뒤 targetPort를 80으로 맞췄습니다.",
-      },
     ],
     results: [
       { label: "클러스터", value: "control plane 1대 · worker 1대 Ready (v1.36.8)" },
       { label: "DB 중단 알림", value: "firing 11:59:27 → resolved 12:01:57" },
-      { label: "부하 (100,001건)", value: "초당 20건 · p95 628.14ms · 실패·누락 0건" },
-      { label: "디스크 장애 복구", value: "루트 파일시스템 14G → 24G · 사용률 49%" },
+      { label: "부하 (100,001건)", value: "초당 20건 · 1분 재시험 · p95 628.14ms · 실패·누락 0건" },
+      { label: "워커 디스크 공간 부족 복구", value: "루트 파일시스템 14G → 24G · 사용률 49%" },
     ],
     learnings: [
       "FastAPI가 Ready인데도 DB를 쓰는 요청은 실패했습니다. Ready 상태만으로는 서비스가 정상인지 알 수 없어, 지표·로그·요청 결과를 같은 시간대로 맞춰 봐야 했습니다.",

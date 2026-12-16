@@ -181,10 +181,8 @@ export default async function ProjectDetailPage({
 
             {/* Architecture. — 구성도 + 선택 이유 + Security 서브섹션 */}
             <Section id="architecture" title="Architecture.">
-              <SimpleList items={project.architecture} />
-
               {project.architectureImage ? (
-                <div className="mt-8">
+                <div>
                   <div className="overflow-x-auto rounded-lg border border-border bg-white p-4 sm:p-6">
                     <Image
                       src={project.architectureImage.src}
@@ -202,6 +200,10 @@ export default async function ProjectDetailPage({
               ) : null}
 
               <Figures figures={figuresFor("architecture")} />
+
+              <div className={project.architectureImage ? "mt-8" : undefined}>
+                <SimpleList items={project.architecture} />
+              </div>
 
               {project.images?.length ? (
                 <ProjectImageCarousel images={project.images} />
