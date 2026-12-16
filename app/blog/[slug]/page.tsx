@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PostViewCount } from "@/components/analytics/blog-analytics";
 import type { BlogContentBlock } from "@/data/site";
-import { posts } from "@/data/site";
+import { BlogPreparing } from "@/components/blog/blog-preparing";
+import { blogReady, posts } from "@/data/site";
 import { formatDate } from "@/lib/utils";
 
 // 게시된 글이 0개여도 정적 빌드(output: export)가 멈추지 않도록 자리표시 경로를 하나 만든다.
@@ -166,6 +167,15 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
 
   if (!post) {
     notFound();
+  }
+
+  if (!blogReady) {
+    return (
+      <div className="space-y-10">
+        <h1 className="text-xl font-semibold">Blog.</h1>
+        <BlogPreparing />
+      </div>
+    );
   }
 
   return (

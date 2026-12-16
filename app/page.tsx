@@ -1,7 +1,7 @@
 import { HomeChat } from "@/components/home/home-chat";
-import { posts } from "@/data/site";
+import { blogReady, posts } from "@/data/site";
 
-const recentPosts = [...posts]
+const recentPosts = (blogReady ? [...posts] : [])
   .sort((a, b) => b.date.localeCompare(a.date))
   .slice(0, 3)
   .map(({ slug, title, date }) => ({ slug, title, date }));

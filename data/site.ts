@@ -124,14 +124,146 @@ export type ProjectFigure = {
 
 export const projects: Project[] = [
   {
+    slug: "k8s-lab",
+    title: "Kubernetes 운영 환경 구축과 모니터링",
+    date: "2026-12",
+    period: "2026.12",
+    meta: "개인 프로젝트",
+    summary:
+      "집 Windows 데스크톱의 VM 2대에 kubeadm으로 클러스터를 직접 만들고, FastAPI·PostgreSQL 앱을 올려 로그·지표·알림으로 장애를 추적하고 k6로 부하를 측정했습니다.",
+    coverImage: publicPath("/images/projects/k8s-lab-cover.png"),
+    github: "",
+    repos: [],
+    teamTag: "개인 프로젝트",
+    lead: "VM 2대 kubeadm 클러스터 · 관측 · 장애 대응 · 부하 측정",
+    problem:
+      "관리형 서비스 없이 노드 네트워크부터 앱 배포, 로그·지표·알림까지 직접 구성하고, DB 장애와 디스크 장애를 실제로 추적해 보려고 했습니다.",
+    tech: ["Kubernetes", "kubeadm", "containerd", "Flannel", "Helm", "Prometheus", "Grafana", "Loki", "Alloy", "PostgreSQL", "k6", "Tailscale"],
+    stack: [
+      {
+        name: "Kubernetes",
+        logo: publicPath("/images/tech/kubernetes.svg"),
+        sub: "v1.36.8 · kubeadm · containerd 2.2.1 · Flannel VXLAN",
+      },
+      {
+        name: "Observability",
+        logo: publicPath("/images/tech/grafana.svg"),
+        sub: "Helm · Alloy · Loki · Grafana · Prometheus · Alertmanager",
+      },
+      {
+        name: "Database",
+        logo: publicPath("/images/tech/postgresql.svg"),
+        sub: "PostgreSQL 18 · PVC → 로컬 PV",
+      },
+      {
+        name: "App · Load",
+        logo: publicPath("/images/tech/python.svg"),
+        sub: "FastAPI + React (full-stack-fastapi-template) · k6",
+      },
+    ],
+    role: [
+      "Windows 데스크톱의 VMware Workstation Pro에 Ubuntu 24.04 VM 2대(각 2 vCPU · 3 GiB)를 만들고, kubeadm으로 control plane 1대와 worker 1대 클러스터를 구성했습니다.",
+      "swap 해제, containerd의 systemd cgroup, IPv4 포워딩, br_netfilter를 노드마다 설정하고 재부팅 후에도 유지되는지 확인했습니다.",
+      "FastAPI·React 앱과 PostgreSQL을 배포했습니다. DB는 PVC로 워커의 로컬 PV에 저장하고, 마이그레이션은 초기화 Job으로 실행했습니다.",
+      "Helm으로 Alloy·Loki·Grafana·Prometheus·Alertmanager를 설치하고, DB 장애를 지표·로그·알림으로 추적했습니다.",
+      "데이터 100,001건 상태에서 k6로 요청률을 높여 가며 응답 시간과 실패를 측정했습니다.",
+    ],
+    architecture: [
+      "VMware 브리지: VM이 집 LAN의 장치처럼 공유기에서 주소를 받습니다. 같은 LAN의 Mac에서 VM에 바로 SSH로 접속할 수 있습니다.",
+      "공유기 DHCP 예약: control plane 주소는 kubeadm이 API 서버 접속 주소와 인증서에 넣습니다. 주소가 바뀌면 워커와 kubectl이 API 서버에 닿지 못할 수 있어, VM의 MAC 기준으로 주소를 고정했습니다. 워커는 SSH와 Ansible 인벤토리 주소를 유지하려고 예약했습니다.",
+      "Tailscale: 공유기에 SSH 포트포워딩을 열지 않고, Mac과 각 VM을 Tailnet에 연결해 집 밖에서 접속했습니다. Mac을 휴대폰 핫스팟에 연결한 상태에서 두 VM에 접속되는 것을 확인했습니다.",
+      "주소 대역 분리: Pod 10.244.0.0/16, Service 10.96.0.0/12를 집 LAN 대역과 겹치지 않게 정했습니다. 노드 간 Pod 통신은 Flannel VXLAN으로 확인했습니다.",
+      "내부 서비스 접속: 앱과 Grafana는 외부에 공개하지 않고, Mac의 SSH 터널과 control plane의 kubectl port-forward로 접속했습니다.",
+      "관측 스택: Alloy·Loki·Grafana·Prometheus를 Helm release 4개로 설치하고 차트 버전을 고정했습니다. 앱과 DB는 직접 작성한 매니페스트로 배포했습니다. 실습용이라 Loki·Prometheus·Grafana에는 영구 저장소를 두지 않았습니다.",
+    ],
+    images: [],
+    architectureImage: {
+      src: publicPath("/images/projects/k8s-lab-infra.png"),
+      alt: "관리용 Mac에서 공유기 LAN과 Tailnet으로 접속하는 Windows 호스트 위 control plane 1대, worker 1대 구성도",
+      caption: "인프라 구성 · 관리 접근 경로(LAN · Tailnet · 원격 데스크톱)와 노드 구성",
+      width: 2640,
+      height: 1224,
+    },
+    figures: [
+      {
+        section: "key-work",
+        src: publicPath("/images/projects/k8s-lab-apps.png"),
+        alt: "fastapi-lab의 FastAPI·PostgreSQL·초기화 Job과 observability의 Helm release 4개(alloy·loki·grafana·prometheus), 로그·지표·알림 흐름",
+        caption: "앱·관측 구성 · 직접 작성한 매니페스트와 Helm release 4개, 로그·지표·알림 흐름",
+        width: 2640,
+        height: 1200,
+      },
+      {
+        section: "key-work",
+        src: publicPath("/images/projects/k8s-lab-ready-replicas.png"),
+        alt: "Grafana에서 PostgreSQL Ready 복제본 수가 12시 무렵 1에서 0으로 떨어졌다가 1로 돌아오고, FastAPI는 1을 유지하는 그래프",
+        caption: "DB 중단 중 Ready 복제본 수 · PostgreSQL 1 → 0 → 1, FastAPI는 1 유지",
+        width: 2510,
+        height: 1178,
+      },
+      {
+        section: "key-work",
+        src: publicPath("/images/projects/k8s-lab-loki-http-status.png"),
+        alt: "Loki에서 조회한 FastAPI 아이템 조회 로그. 11:59~12:00은 500, 12:04 이후는 200",
+        caption: "같은 시간대 FastAPI 접근 로그 · 장애 중 500, 복구 후 200",
+        width: 1628,
+        height: 1222,
+      },
+    ],
+    keyWork: [
+      "DB 중단·복구: PostgreSQL 복제본을 0으로 줄이자 Ready 복제본 수가 1 → 0 → 1로 바뀌었고, FastAPI는 계속 Ready였습니다. 같은 시간대 아이템 조회는 500, 복구 후에는 200이었습니다.",
+      "알림: Prometheus 규칙(Ready 복제본 0이 30초 유지)에 따라 Alertmanager가 웹훅으로 11:59:27에 firing, 12:01:57에 resolved를 보냈습니다.",
+      "원인 확인: FastAPI 로그에서 PostgreSQL Service 5432 연결 거부(psycopg.OperationalError)를 찾아, 요청이 앱까지 도달한 뒤 DB 연결에서 실패한 것을 확인했습니다.",
+      "데이터 유지: Compose에서는 DB 컨테이너를, Kubernetes에서는 PostgreSQL Pod를 교체한 뒤 기존 아이템이 그대로 조회되는 것을 확인했습니다.",
+      "부하 측정: 데이터 100,001건 상태에서 초당 20건은 1분 동안 p95 628.14ms, 실패·누락 0건이었습니다. 초당 25건은 실행마다 통과와 실패가 갈렸고, 초당 30건은 p95 3.05초, 누락 102건이었습니다. 30건 측정 중 워커의 CPU 경합(vmstat 실행 대기 최대 40)을 확인했습니다.",
+    ],
+    troubleshooting: [
+      {
+        problem: "FastAPI Pod가 ErrImageNeverPull로 뜨지 않고, FastAPI와 Loki Pod가 퇴출됐습니다.",
+        rootCause:
+          "워커 디스크가 부족해 kubelet이 공간을 확보하려고 사용하지 않는 이미지를 지웠습니다. 앱 이미지는 레지스트리 없이 tar로 워커에 넣고 imagePullPolicy: Never로 쓰고 있어서 다시 받을 곳이 없었습니다.",
+        action:
+          "kubelet과 containerd 로그에서 같은 이미지 ID의 삭제 기록을 찾았습니다. LVM 미할당 공간으로 루트 파일시스템을 14G에서 24G로 늘리고(사용률 49%) 이미지를 다시 넣어 앱과 Loki를 복구했습니다.",
+      },
+      {
+        problem: "로그인 요청이 HTTP 500으로 실패했는데, 헬스 체크는 200이었습니다.",
+        rootCause:
+          "따옴표 없는 heredoc으로 YAML을 넘기면서 Bash가 $(POSTGRES_PASSWORD)를 명령으로 실행해, DB 비밀번호가 빈 값으로 들어갔습니다. 헬스 체크는 DB 연결을 확인하지 않아 잡지 못했습니다.",
+        action:
+          "FastAPI 로그의 no password supplied로 원인을 찾고, Deployment를 파일로 저장해 Secret 참조가 그대로 들어가도록 다시 적용했습니다.",
+      },
+      {
+        problem: "control plane VM에 IPv4 주소가 없어 SSH로 접속할 수 없었습니다.",
+        rootCause: "VMware 브리지 연결은 정상이었지만, Ubuntu의 Netplan에 ens33의 DHCP 설정이 없어 인터페이스가 DOWN이었습니다.",
+        action: "가상 NIC → 브리지 대상 → 링크 상태 → DHCP 설정 순서로 확인하고, netplan으로 dhcp4를 켜서 주소를 받았습니다.",
+      },
+      {
+        problem: "nginx 테스트 Service로 요청하면 연결이 거부됐습니다.",
+        rootCause: "Service의 targetPort가 8080이었고, nginx는 80에서 듣고 있었습니다.",
+        action: "Pod IP로 직접 요청은 200인 것을 확인한 뒤 targetPort를 80으로 맞췄습니다.",
+      },
+    ],
+    results: [
+      { label: "클러스터", value: "control plane 1대 · worker 1대 Ready (v1.36.8)" },
+      { label: "DB 중단 알림", value: "firing 11:59:27 → resolved 12:01:57" },
+      { label: "부하 (100,001건)", value: "초당 20건 · p95 628.14ms · 실패·누락 0건" },
+      { label: "디스크 장애 복구", value: "루트 파일시스템 14G → 24G · 사용률 49%" },
+    ],
+    learnings: [
+      "FastAPI가 Ready인데도 DB를 쓰는 요청은 실패했습니다. Ready 상태만으로는 서비스가 정상인지 알 수 없어, 지표·로그·요청 결과를 같은 시간대로 맞춰 봐야 했습니다.",
+      "레지스트리 없이 노드에 넣은 이미지는 디스크가 부족해지면 지워지고 다시 받을 곳이 없었습니다. 이미지를 노드 밖에 두는 이유를 장애로 확인했습니다.",
+      "부하 측정은 같은 조건에서도 실행마다 결과가 달랐습니다. 한 번의 수치보다 조건과 반복 결과를 함께 기록해야 했습니다.",
+    ],
+  },
+  {
     slug: "k8s-ha",
-    title: "k8s HA 장애 테스트",
+    title: "Kubernetes HA 클러스터와 DB 장애 조치 검증",
     date: "2026-12",
     period: "2026.12",
     meta: "개인 프로젝트",
     summary:
       "고객사 서버 장애를 가정해 Kubernetes HA 클러스터를 직접 구성하고, 장애를 내서 멈춘 시간과 데이터 유실을 측정했습니다.",
-    coverImage: publicPath("/images/projects/k8s-ha-cover.svg"),
+    coverImage: publicPath("/images/projects/k8s-ha-cover.png"),
     github: "https://github.com/imjwoo/k8s-ha",
     teamTag: "개인 프로젝트",
     lead: "서버·DB 이중화 구성과 장애 테스트",
@@ -327,6 +459,13 @@ export const projects: Project[] = [
       "GitHub Actions가 이미지를 ECR에 푸시하고 새 태스크 정의를 등록한 뒤 ECS 서비스를 배포합니다. 배포 후에는 기대한 태스크 정의 ARN과 실제 서비스 ARN을 비교합니다.",
       "Cognito Hosted UI와 Authorization Code + PKCE로 SPA 로그인 콜백을 처리하고, 백엔드는 JWT를 검증한 뒤 사용자 정보를 PostgreSQL에 동기화합니다.",
     ],
+    architectureImage: {
+      src: publicPath("/images/projects/kickytime-architecture.png"),
+      alt: "Kickytime AWS 3-tier 아키텍처 구성도",
+      caption: "AWS 3-tier architecture",
+      width: 1600,
+      height: 865,
+    },
     figures: [
       {
         section: "architecture",
@@ -337,28 +476,30 @@ export const projects: Project[] = [
         height: 600,
       },
     ],
-    images: [
-      {
-        alt: "Kickytime AWS 아키텍처 이미지 첨부 예정",
-        caption: "AWS 아키텍처 구성도",
-        placeholder: true,
-      },
-      {
-        alt: "ECS Blue/Green 배포 상태 이미지 첨부 예정",
-        caption: "ECS Fargate Blue/Green 정상 배포와 대상 그룹 전환",
-        placeholder: true,
-      },
-      {
-        alt: "GitHub Actions 배포 파이프라인 이미지 첨부 예정",
-        caption: "GitHub Actions → ECR → ECS 배포 파이프라인",
-        placeholder: true,
-      },
-      {
-        alt: "Cost Explorer 비용 결과 이미지 첨부 예정",
-        caption: "재배포 기간 Cost Explorer 비용 결과",
-        placeholder: true,
-      },
-    ],
+    // 이미지 첨부 예정 — EKS로 재배포할 때 실제 캡처로 채운다.
+    // images: [
+    //   {
+    //     alt: "Kickytime AWS 아키텍처 이미지 첨부 예정",
+    //     caption: "AWS 아키텍처 구성도",
+    //     placeholder: true,
+    //   },
+    //   {
+    //     alt: "ECS Blue/Green 배포 상태 이미지 첨부 예정",
+    //     caption: "ECS Fargate Blue/Green 정상 배포와 대상 그룹 전환",
+    //     placeholder: true,
+    //   },
+    //   {
+    //     alt: "GitHub Actions 배포 파이프라인 이미지 첨부 예정",
+    //     caption: "GitHub Actions → ECR → ECS 배포 파이프라인",
+    //     placeholder: true,
+    //   },
+    //   {
+    //     alt: "Cost Explorer 비용 결과 이미지 첨부 예정",
+    //     caption: "재배포 기간 Cost Explorer 비용 결과",
+    //     placeholder: true,
+    //   },
+    // ],
+    images: [],
     security: [
       "[팀 설계·개인 복원] ALB SG → App SG → RDS SG로 허용 주체를 연결해 인터넷에서 애플리케이션과 데이터베이스로 직접 접근할 수 없도록 구성했습니다.",
       "EC2 운영 단계에서는 SSH 포트를 열지 않고 Systems Manager를 사용했으며, Private RDS 점검도 SSM 포트 포워딩으로 수행했습니다.",
@@ -470,6 +611,9 @@ export type BlogPost = {
 };
 
 export const posts: BlogPost[] = notionPosts;
+
+// false면 블로그 목록·글 페이지와 홈 채팅의 글 목록을 숨기고 '준비 중'을 보여준다.
+export const blogReady = true;
 
 export const architectureSteps = [
   { title: "Notion Publish", description: "Notion에서 작성한 글을 발행 대상으로 표시합니다.", icon: BookOpen },

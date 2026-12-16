@@ -13,7 +13,6 @@ import {
   OnThisPageNav,
   type OnThisPageItem,
 } from "@/components/sections/on-this-page-nav";
-import { KickytimeArchitecture } from "@/components/sections/kickytime-architecture";
 import { ProjectImageCarousel } from "@/components/sections/project-image-carousel";
 
 type ProjectDetailPageProps = {
@@ -184,15 +183,6 @@ export default async function ProjectDetailPage({
             <Section id="architecture" title="Architecture.">
               <SimpleList items={project.architecture} />
 
-              {project.slug === "kickytime" ? (
-                <div className="mt-8">
-                  <KickytimeArchitecture />
-                  <p className="mt-2.5 text-xs text-muted-foreground">
-                    AWS 3-tier architecture (공식 AWS 아이콘)
-                  </p>
-                </div>
-              ) : null}
-
               {project.architectureImage ? (
                 <div className="mt-8">
                   <div className="overflow-x-auto rounded-lg border border-border bg-white p-4 sm:p-6">
@@ -358,7 +348,7 @@ function Section({
   );
 }
 
-// 본문 그림 — 공용 포트폴리오 PDF와 같은 이미지를 씁니다.
+// 본문 그림 — 포트폴리오 PDF와 같은 이미지를 씁니다.
 function Figures({ figures }: { figures: ProjectFigure[] }) {
   if (!figures.length) return null;
   return (
