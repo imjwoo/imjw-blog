@@ -130,15 +130,15 @@ export const projects: Project[] = [
     period: "2026.12",
     meta: "개인 프로젝트",
     summary:
-      "집 Windows 데스크톱의 VM 2대에 kubeadm으로 클러스터를 직접 만들고, FastAPI·PostgreSQL 앱을 올려 로그·지표·알림으로 장애를 추적하고 k6로 부하를 측정했습니다.",
+      "홈랩의 Windows 데스크톱 VM 2대에 kubeadm으로 클러스터를 구성하고, FastAPI·PostgreSQL을 배포해 로그·지표·알림으로 DB 장애를 추적했습니다.",
     coverImage: publicPath("/images/projects/k8s-lab-cover.png"),
     github: "https://github.com/imjwoo/kubernetes-operations-lab",
     repos: [{ label: "FastAPI", url: "https://github.com/imjwoo/kubernetes-operations-lab" }],
     teamTag: "개인 프로젝트",
-    lead: "VM 2대 kubeadm 클러스터 · 관측 · 장애 대응 · 부하 측정",
+    lead: "VM 2대 kubeadm 클러스터 · 관측 · 장애 대응",
     problem:
-      "관리형 서비스 없이 노드 네트워크부터 앱 배포, 로그·지표·알림까지 직접 구성했습니다. 장애를 재현하고 지표·로그·알림을 대조해 원인과 복구를 확인했습니다.",
-    tech: ["Kubernetes", "kubeadm", "containerd", "Flannel", "Helm", "Prometheus", "Grafana", "Loki", "Alloy", "PostgreSQL", "k6", "Tailscale"],
+      "관리형 서비스 없이 노드 네트워크부터 앱 배포, 로그·지표·알림까지 구성했습니다. 장애를 재현하고 지표·로그·알림을 대조해 원인과 복구를 확인했습니다.",
+    tech: ["Kubernetes", "kubeadm", "containerd", "Flannel", "Helm", "Prometheus", "Grafana", "Loki", "Alloy", "PostgreSQL", "Tailscale"],
     stack: [
       {
         name: "Kubernetes",
@@ -156,25 +156,24 @@ export const projects: Project[] = [
         sub: "PostgreSQL 18 · PVC → 로컬 PV",
       },
       {
-        name: "App · Load",
+        name: "App",
         logo: publicPath("/images/tech/python.svg"),
-        sub: "FastAPI + React (full-stack-fastapi-template) · k6",
+        sub: "FastAPI + React (full-stack-fastapi-template)",
       },
     ],
     role: [
       "Windows 데스크톱의 VMware Workstation Pro에 Ubuntu 24.04 VM 2대(각 2 vCPU · 3 GiB)를 만들고, kubeadm으로 control plane 1대와 worker 1대 클러스터를 구성했습니다.",
       "swap 해제, containerd의 systemd cgroup, IPv4 포워딩, br_netfilter를 노드마다 설정하고 재부팅 후에도 유지되는지 확인했습니다.",
-      "FastAPI·React 앱과 PostgreSQL을 배포했습니다. DB는 PVC로 워커의 로컬 PV에 저장하고, 마이그레이션은 초기화 Job으로 실행했습니다.",
+      "FastAPI·React 앱과 PostgreSQL을 Deployment(replicas 1)로 배포하고 앞에 ClusterIP Service를 두었습니다. Pod가 교체돼 IP가 바뀌어도(10.244.1.3 → 10.244.1.9) Service가 라벨이 맞는 새 Pod로 연결합니다. DB는 PVC로 워커의 로컬 PV에 저장하고, 마이그레이션은 초기화 Job으로 실행했습니다.",
       "Helm으로 Alloy·Loki·Grafana·Prometheus·Alertmanager를 설치하고, DB 장애를 지표·로그·알림으로 추적했습니다.",
-      "데이터 100,001건 상태에서 k6로 요청률을 높여 가며 응답 시간과 실패를 측정했습니다.",
     ],
     architecture: [
-      "VMware 브리지: VM이 집 LAN의 장치처럼 공유기에서 주소를 받습니다. 같은 LAN의 Mac에서 VM에 바로 SSH로 접속할 수 있습니다.",
+      "VMware 브리지: VM이 내부 LAN의 장치처럼 공유기에서 주소를 받습니다. 같은 LAN의 Mac에서 VM에 바로 SSH로 접속할 수 있습니다.",
       "공유기 DHCP 예약: control plane 주소는 kubeadm이 API 서버 접속 주소와 인증서에 넣습니다. 주소가 바뀌면 워커와 kubectl이 API 서버에 닿지 못할 수 있어, VM의 MAC 기준으로 주소를 고정했습니다. 워커는 SSH와 Ansible 인벤토리 주소를 유지하려고 예약했습니다.",
-      "Tailscale: 공유기에 SSH 포트포워딩을 열지 않고, Mac과 각 VM을 Tailnet에 연결해 집 밖에서 접속했습니다. Mac을 휴대폰 핫스팟에 연결한 상태에서 두 VM에 접속되는 것을 확인했습니다.",
-      "주소 대역 분리: Pod 10.244.0.0/16, Service 10.96.0.0/12를 집 LAN 대역과 겹치지 않게 정했습니다. 노드 간 Pod 통신은 Flannel VXLAN으로 확인했습니다.",
+      "Tailscale: 공유기에 SSH 포트포워딩을 열지 않고, Mac과 각 VM을 Tailnet에 연결해 외부에서 접속했습니다. Mac을 휴대폰 핫스팟에 연결한 상태에서 두 VM에 접속되는 것을 확인했습니다.",
+      "주소 대역 분리: Pod 10.244.0.0/16, Service 10.96.0.0/12를 내부 LAN 대역과 겹치지 않게 정했습니다. 노드 간 Pod 통신은 Flannel VXLAN으로 확인했습니다.",
       "내부 서비스 접속: 앱과 Grafana는 외부에 공개하지 않고, Mac의 SSH 터널과 control plane의 kubectl port-forward로 접속했습니다.",
-      "관측 스택: Alloy·Loki·Grafana·Prometheus를 Helm release 4개로 설치하고 차트 버전을 고정했습니다. 앱과 DB는 직접 작성한 매니페스트로 배포했습니다.",
+      "관측 스택: Alloy·Loki·Grafana·Prometheus를 Helm release 4개로 설치하고 차트 버전을 고정했습니다. 앱과 DB는 YAML 매니페스트로 배포했습니다.",
     ],
     images: [],
     architectureImage: {
@@ -188,10 +187,10 @@ export const projects: Project[] = [
       {
         section: "key-work",
         src: publicPath("/images/projects/k8s-lab-apps.png"),
-        alt: "fastapi-lab의 FastAPI·PostgreSQL·초기화 Job과 observability의 Helm release 4개(alloy·loki·grafana·prometheus), 로그·지표·알림 흐름",
-        caption: "앱·관측 구성 · 직접 작성한 매니페스트와 Helm release 4개, 로그·지표·알림 흐름",
+        alt: "fastapi-lab의 Service·Deployment(FastAPI·PostgreSQL)·PVC·초기화 Job과 observability의 Helm release 4개(alloy·loki·grafana·prometheus), 로그·지표·알림 흐름",
+        caption: "앱·관측 구성 · YAML 매니페스트(fastapi-lab)와 Helm release 4개, 로그·지표·알림 흐름",
         width: 2640,
-        height: 1200,
+        height: 1600,
       },
       {
         section: "key-work",
@@ -215,7 +214,6 @@ export const projects: Project[] = [
       "알림: Prometheus 규칙(Ready 복제본 0이 30초 유지)에 따라 Alertmanager가 웹훅으로 11:59:27에 firing, 12:01:57에 resolved를 보냈습니다.",
       "원인 확인: FastAPI 로그에서 PostgreSQL Service 5432 연결 거부(psycopg.OperationalError)를 찾아, 요청이 앱까지 도달한 뒤 DB 연결에서 실패한 것을 확인했습니다.",
       "데이터 유지: Compose에서는 DB 컨테이너를 교체한 뒤 기존 아이템을 조회했습니다. Kubernetes에서는 같은 로컬 PV를 다시 마운트해 PostgreSQL Pod 교체 후 기존 데이터를 조회했습니다.",
-      "부하 측정: 데이터 100,001건 상태에서 아이템 목록 첫 페이지를 반복 조회했습니다. 초당 20건은 1분 재시험에서 p95 628.14ms, 실패·누락 0건이었고, 25건은 실행마다 결과가 갈렸습니다. 30건에서는 p95 3.05초, 누락 102건과 함께 워커의 CPU 경합 징후(vmstat r 최대 40)를 관측했습니다.",
     ],
     troubleshooting: [
       {
@@ -241,13 +239,11 @@ export const projects: Project[] = [
     results: [
       { label: "클러스터", value: "control plane 1대 · worker 1대 Ready (v1.36.8)" },
       { label: "DB 중단 알림", value: "firing 11:59:27 → resolved 12:01:57" },
-      { label: "부하 (100,001건)", value: "초당 20건 · 1분 재시험 · p95 628.14ms · 실패·누락 0건" },
       { label: "워커 디스크 공간 부족 복구", value: "루트 파일시스템 14G → 24G · 사용률 49%" },
     ],
     learnings: [
       "FastAPI가 Ready인데도 DB를 쓰는 요청은 실패했습니다. Ready 상태만으로는 서비스가 정상인지 알 수 없어, 지표·로그·요청 결과를 같은 시간대로 맞춰 봐야 했습니다.",
       "레지스트리 없이 노드에 넣은 이미지는 디스크가 부족해지면 지워지고 다시 받을 곳이 없었습니다. 이미지를 노드 밖에 두는 이유를 장애로 확인했습니다.",
-      "부하 측정은 같은 조건에서도 실행마다 결과가 달랐습니다. 한 번의 수치보다 조건과 반복 결과를 함께 기록해야 했습니다.",
     ],
   },
   {

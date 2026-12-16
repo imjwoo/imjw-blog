@@ -24,7 +24,7 @@ const suggestions: Array<{ label: string; topic: Topic }> = [
 const keywordMap: Array<{ topic: Topic; words: string[] }> = [
   { topic: "contact", words: ["연락", "메일", "이메일", "email", "contact", "github", "깃허브", "깃헙"] },
   { topic: "posts", words: ["글", "블로그", "포스트", "blog", "post", "공부"] },
-  { topic: "projects", words: ["프로젝트", "project", "포트폴리오", "kickytime", "킥키", "이중화", "장애", "ha", "쿠버", "kubernetes", "k8s", "aws"] },
+  { topic: "projects", words: ["프로젝트", "project", "포트폴리오", "kickytime", "킥키", "이중화", "장애", "ha", "쿠버", "kubernetes", "k8s", "aws", "홈랩", "모니터링"] },
   { topic: "career", words: ["경력", "경험", "회사", "이력", "career", "mes", "투비", "부강사", "일했"] },
   { topic: "stack", words: ["기술", "스택", "stack", "스킬", "skill", "도구", "언어", "다룰"] },
   { topic: "intro", words: ["누구", "소개", "엔지니어", "어떤", "who", "about", "안녕", "hi", "hello"] },
@@ -37,7 +37,18 @@ function detectTopic(input: string): Topic {
 
 const projects = [
   {
-    title: "서버·DB 이중화 구성과 장애 테스트",
+    title: "홈랩에 구성한 Kubernetes와 모니터링",
+    meta: "2026.12 · 개인",
+    facts: [
+      "VM 2대에 kubeadm으로 클러스터 구성, FastAPI·PostgreSQL을 Service·Deployment로 배포",
+      "Helm으로 Prometheus·Grafana·Loki·Alloy 설치, DB Ready 0이 30초 이어지면 웹훅 알림",
+      "DB 중단 때 앱 Ready 지표는 정상이라 Loki 로그로 DB 연결 실패 확인",
+    ],
+    href: "/projects/k8s-lab",
+    external: false,
+  },
+  {
+    title: "Kubernetes HA 클러스터와 DB 장애 측정",
     meta: "2026.12 · 개인",
     facts: [
       "kubeadm control plane 3대, PostgreSQL 2대 동기 복제",
@@ -51,8 +62,8 @@ const projects = [
     title: "AWS 3-tier로 배포한 풋살 매칭 서비스",
     meta: "2025.08 팀 5명 · 2026.08 개인 재배포",
     facts: [
+      "ALB만 Public Subnet에 두고 ECS 태스크와 RDS는 Private Subnet에 배치",
       "GitHub Actions로 이미지 빌드부터 ECS 배포까지 자동화",
-      "2주 동안 리뷰 승인을 거쳐 PR 74개 병합",
       "롤백된 배포가 성공으로 표시되던 문제를 찾아 실행 버전 검증 단계 추가",
     ],
     href: "/projects/kickytime",
@@ -61,12 +72,13 @@ const projects = [
 ];
 
 const stack = [
-  { group: "Cloud", items: ["AWS", "NCP"] },
-  { group: "Container", items: ["Kubernetes", "Docker"] },
-  { group: "Server·Network", items: ["Linux", "HAProxy", "keepalived", "VMware", "Windows Server"] },
-  { group: "Database", items: ["PostgreSQL", "MariaDB", "MS-SQL"] },
-  { group: "CI/CD·Monitoring", items: ["GitHub Actions", "CloudWatch"] },
-  { group: "Language", items: ["Java", "Spring Boot", "Python"] },
+  { group: "Container", items: ["Kubernetes", "Helm", "CloudNativePG", "Docker"] },
+  { group: "Monitoring", items: ["Prometheus", "Grafana", "Loki", "Alloy", "Alertmanager"] },
+  { group: "HA·LB", items: ["keepalived", "HAProxy"] },
+  { group: "Cloud·CI/CD", items: ["AWS ECS", "ECR", "ALB", "RDS", "VPC", "EC2", "GitHub Actions"] },
+  { group: "OS", items: ["Linux (Ubuntu)", "Windows Server"] },
+  { group: "Database", items: ["PostgreSQL", "MS-SQL", "MariaDB"] },
+  { group: "Language", items: ["Java", "Spring Boot", "Python", "Shell Script"] },
 ];
 
 function Bullets({ items }: { items: string[] }) {
@@ -102,19 +114,19 @@ function Answer({ topic, posts }: { topic: Topic; posts: HomePost[] }) {
         <div className="space-y-3 text-[15px] leading-7">
           <p>서비스가 멈추지 않고 안정적으로 돌아가도록 서버를 운영하는 엔지니어입니다.</p>
           <p>
-            제조 MES를 2년 6개월 개발하면서 고객사 서버에 직접 배포하고, 문제가 생기면 서버 로그를 보며 원인을
+            제조 MES를 2년 6개월 개발하면서 고객사 서버에 배포하고, 문제가 생기면 서버 로그를 보며 원인을
             찾아 해결했습니다. 개발한 서비스가 실제 서버에서 어떻게 운영되는지 그때부터 함께 다뤄 왔습니다.
           </p>
           <p>
             지금은 Kubernetes와 AWS로 서비스를 배포하고, 서버나 DB 한 대가 멈춰도 서비스가 이어지도록 이중화를
-            구성합니다. 장애 테스트로 서비스가 몇 초 동안 멈추는지, 데이터가 남는지 직접 측정해 확인합니다.
+            구성합니다. 장애 테스트로 서비스가 몇 초 동안 멈추는지, 데이터가 남는지 측정해 확인합니다.
           </p>
         </div>
       );
     case "projects":
       return (
         <div className="space-y-4">
-          <p className="text-[15px] leading-7">직접 구성하고 결과를 측정한 프로젝트 두 개입니다.</p>
+          <p className="text-[15px] leading-7">구성한 과정과 확인한 결과를 함께 기록한 프로젝트 세 개입니다.</p>
           {projects.map((project) => (
             <div key={project.title} className="rounded-xl border border-border bg-card p-5">
               <p className="text-xs text-muted-foreground">{project.meta}</p>
@@ -168,7 +180,7 @@ function Answer({ topic, posts }: { topic: Topic; posts: HomePost[] }) {
     case "stack":
       return (
         <div className="space-y-4">
-          <p className="text-[15px] leading-7">프로젝트나 업무에서 직접 써 본 것만 적었습니다.</p>
+          <p className="text-[15px] leading-7">프로젝트나 업무에서 써 본 것만 적었습니다.</p>
           <dl className="space-y-3">
             {stack.map((row) => (
               <div key={row.group} className="grid gap-1.5 sm:grid-cols-[132px_1fr] sm:gap-4">
