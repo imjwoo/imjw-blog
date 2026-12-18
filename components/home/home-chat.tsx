@@ -60,7 +60,7 @@ const projects = [
   },
   {
     title: "AWS 3-tier로 배포한 풋살 매칭 서비스",
-    meta: "2025.08 팀 5명 · 2026.08 개인 재배포",
+    meta: "2025.08 팀 프로젝트 · 2026.08 개인 재배포",
     facts: [
       "ALB만 Public Subnet에 두고 ECS 태스크와 RDS는 Private Subnet에 배치",
       "GitHub Actions로 이미지 빌드부터 ECS 배포까지 자동화",
@@ -155,7 +155,7 @@ function Answer({ topic, posts }: { topic: Topic; posts: HomePost[] }) {
                   "제조 MES 개발: 자재·재고, 생산·출하, 사용자·권한",
                   "Cafe24 원격 서버에 서비스 배포·관리, HTTPS 구성",
                   "원격 접속이 안 되는 고객사는 방문해 Windows Server에 설치",
-                  "고객 문의는 로그로 원인을 좁혀 해결, 느린 조회를 반정규화로 5~8초 단축",
+                  "고객 문의는 로그로 원인을 좁혀 해결, 쿼리 튜닝으로 느린 조회 성능 개선",
                   "방화문 MES 패키지 4개사 납품, DB를 MS-SQL에서 MariaDB로 전환",
                 ]}
               />
