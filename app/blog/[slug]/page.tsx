@@ -1,5 +1,6 @@
 import { Children, Fragment } from "react";
 import { StudioFigures } from "@/components/blog/studio-figure";
+import { PublishedDrawingsProvider } from "@/components/blog/published-drawings";
 import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -187,6 +188,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
   }
 
   return (
+    <PublishedDrawingsProvider slug={post.slug}>
     <article className="mx-auto max-w-[760px]">
       <Link
         href="/blog"
@@ -246,5 +248,6 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
         </div>
       )}
     </article>
+    </PublishedDrawingsProvider>
   );
 }

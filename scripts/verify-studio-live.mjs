@@ -25,6 +25,15 @@ const slug = `studio-verification-${runId}`;
 const runtime = await mkdtemp(path.join(root, ".studio-live-runtime-"));
 const preview = path.join(root, "outputs/studio-live");
 let userClient;
+const realtimeChannels = [];
+
+async function waitFor(check, message) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  assert.fail(message);
+}
 
 function checked(result, operation) {
   if (result.error) throw new Error(`${operation}: ${result.error.message}`);
@@ -71,11 +80,32 @@ async function verify() {
   assert.ok(Buffer.from(await pngResponse.arrayBuffer()).equals(png));
   console.log("PASS actual owner login, production saveDrawing, source reload and PNG preview");
 
+  const visitor = createClient(url, publishable, options);
+  assert.ok((await visitor.storage.from("studio").createSignedUrl(first.preview_path, 60)).error, "Unpublished PNG must stay private");
+  const events = [];
+  let connected = false;
+  const channel = visitor.channel(`studio-live-verification-${runId}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "studio_publications" }, (payload) => {
+      if (payload.new?.id === placementId || payload.old?.id === placementId) events.push(payload.eventType);
+    }).subscribe((status) => { if (status === "SUBSCRIBED") connected = true; });
+  realtimeChannels.push({ client: visitor, channel });
+  await waitFor(() => connected, "Anonymous Realtime subscription must connect");
+
   const placement = {
     id: placementId, post_slug: slug, anchor_id: "verification-paragraph-1",
     drawing_id: first.id, preview_path: first.preview_path, caption: "문단 사이에 배치한 검증용 그림",
   };
   checked(await userClient.from("studio_placements").upsert(placement, { onConflict: "post_slug,anchor_id,drawing_id" }), "Place drawing");
+  await waitFor(() => events.includes("INSERT"), "Publish must notify anonymous readers without deployment");
+  const publicRow = checked(await visitor.from("studio_publications").select("*").eq("id", placementId).single(), "Public snapshot read");
+  assert.equal(publicRow.preview_path, first.preview_path);
+  assert.equal("scene_path" in publicRow, false);
+  assert.ok((await visitor.storage.from("studio").download(first.scene_path)).error, "Published source JSON must stay private");
+  const publicImage = checked(await visitor.storage.from("studio").createSignedUrl(first.preview_path, 60), "Visitor published PNG access");
+  assert.equal((await fetch(publicImage.signedUrl)).status, 200);
+  assert.ok((await visitor.from("studio_placements").insert(placement)).error, "Anonymous publish must fail");
+  assert.ok((await visitor.from("studio_publications").update({ caption: "denied" }).eq("id", placementId)).error, "Anonymous publication writes must fail");
+  console.log("PASS immediate anonymous publication and Realtime event; source, draft and write access stay private");
   const restored = JSON.parse(scene.toString());
   restored.elements[0].x += 30;
   restored.elements[0].version += 1;
@@ -88,6 +118,9 @@ async function verify() {
   assert.equal(JSON.parse(await secondScene.text()).elements[0].x, restored.elements[0].x);
   const savedPlacement = checked(await userClient.from("studio_placements").select("*").eq("id", placementId).single(), "Read placement");
   assert.equal(savedPlacement.preview_path, first.preview_path, "Editing must not change the published revision");
+  const unchangedPublication = checked(await visitor.from("studio_publications").select("preview_path").eq("id", placementId).single(), "Frozen public revision");
+  assert.equal(unchangedPublication.preview_path, first.preview_path);
+  assert.ok((await visitor.storage.from("studio").createSignedUrl(second.preview_path, 60)).error, "Saving a new draft must not publish it");
   await assert.rejects(() => saveDrawing(first, "Stale version", new Blob([scene], { type: "application/json" }), new Blob([png], { type: "image/png" })), /다른 기기/);
   console.log("PASS re-edit revision, stable published version, paragraph placement and concurrent-save conflict");
 
@@ -102,8 +135,14 @@ async function verify() {
   assert.ok(deniedUpload.error, "Non-owner upload must fail");
   const deniedDownload = await outsider.storage.from("studio").download(first.scene_path);
   assert.ok(deniedDownload.error, "Non-owner source read must fail");
+  checked(await outsider.from("studio_publications").update({ caption: "denied" }).eq("id", placementId), "Non-owner publication update is filtered");
+  assert.equal(checked(await visitor.from("studio_publications").select("caption").eq("id", placementId).single(), "Read unchanged caption").caption, placement.caption);
   await outsider.auth.signOut();
-  console.log("PASS real non-owner account cannot read or upload drawings");
+  console.log("PASS real non-owner account cannot read private originals or write studio data");
+
+  checked(await userClient.from("studio_placements").upsert({ ...placement, preview_path: second.preview_path }, { onConflict: "post_slug,anchor_id,drawing_id" }), "Publish revised drawing");
+  await waitFor(() => events.includes("UPDATE"), "Republish must notify existing readers");
+  assert.equal(checked(await visitor.from("studio_publications").select("preview_path").eq("id", placementId).single(), "Read republished revision").preview_path, second.preview_path);
 
   const posts = [{
     slug, title: "그림 문단 배치 검증", excerpt: "운영에 게시하지 않는 검증 전용 글", date: "2026-12-19", category: "검증", tags: [], toc: [],
@@ -123,10 +162,17 @@ async function verify() {
   assert.ok((await readFile(path.join(preview, "public", published[0].src))).equals(png));
   await writeFile(path.join(preview, "verification.json"), JSON.stringify({ slug, placementId, checks: ["owner-login", "save", "reload", "edit", "conflict", "place", "private-access", "static-png-download"] }, null, 2));
   console.log("PASS production publisher downloads the selected immutable PNG into the paragraph snapshot");
+  checked(await userClient.from("studio_placements").delete().eq("id", placementId), "Unpublish immediately");
+  await waitFor(() => events.includes("DELETE"), "Unpublish must notify existing readers");
+  assert.deepEqual(checked(await visitor.from("studio_publications").select("*").eq("id", placementId), "Read unpublished result"), []);
+  assert.ok((await visitor.storage.from("studio").createSignedUrl(second.preview_path, 60)).error, "Unpublished PNG no longer allows new visitor URLs");
+  assert.ok((await readFile(path.join(preview, "public", published[0].src))).equals(png), "Static backup must still exist");
+  console.log("PASS immediate unpublish and Realtime DELETE, while the static image backup remains intact");
 }
 
 async function cleanup() {
   const failures = [];
+  for (const entry of realtimeChannels) await entry.client.removeChannel(entry.channel);
   // Also remove uncommitted uploads left by the intentional conflict test.
   const idFile = await readFile(path.join(runtime, "drawing-id"), "utf8").catch(() => null);
   if (idFile) {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { posts, type BlogContentBlock } from "@/data/site";
 import { getStudioClient } from "@/lib/studio/client";
 import { localStudioPreview, readLocalPlacements, writeLocalPlacements } from "@/lib/studio/local-preview";
+import { notifyPublicationChange } from "@/lib/studio/publication-state";
 import type { Drawing, Placement } from "@/lib/studio/types";
 
 function label(block: BlogContentBlock) {
@@ -57,7 +58,8 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
     if (error) setMessage("배치를 저장하지 못했습니다. 다시 시도해주세요.");
     else {
       setPlacements((items) => [...items.filter((item) => item.id !== row.id), row]);
-      setMessage("배치를 저장했습니다. 다음 블로그 배포가 완료되면 공개됩니다. 그림을 다시 수정해도 이 게시 버전은 유지됩니다.");
+      notifyPublicationChange(slug);
+      setMessage("게시했습니다. 공개 글에 바로 반영됩니다. 이후 그림만 저장해도 이 게시 버전은 유지됩니다.");
     }
     setBusy(false);
   }
@@ -76,7 +78,8 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
     if (error) setMessage("배치를 삭제하지 못했습니다.");
     else {
       setPlacements((items) => items.filter((item) => item.id !== id));
-      setMessage("배치를 삭제했습니다. 공개 블로그에는 다음 배포 때 반영됩니다.");
+      notifyPublicationChange(slug);
+      setMessage("게시를 해제했습니다. 공개 글에서 바로 제거됩니다.");
     }
     setBusy(false);
   }
@@ -86,7 +89,7 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
     <div className="fixed inset-0 z-[70] overflow-y-auto bg-stone-100 text-stone-900">
       <div className="mx-auto max-w-3xl space-y-6 px-5 py-8">
         <button className="studio-button" onClick={onClose} disabled={busy}>← 작업실</button>
-        <div><p className="text-sm text-orange-700">블로그에 넣기</p><h1 className="mt-2 text-2xl font-semibold">{drawing.title}</h1></div>
+        <div><p className="text-sm text-orange-700">블로그에 게시</p><h1 className="mt-2 text-2xl font-semibold">{drawing.title}</h1></div>
         {localStudioPreview ? <p className="rounded-lg bg-blue-100 p-4 text-sm">로컬 미리보기입니다. 그림은 클라우드에 저장하고, 문단 배치는 이 PC 브라우저에만 저장합니다.</p> : null}
         <label className="block space-y-2"><span>글 선택</span>
           <select className="w-full rounded-lg border p-3" value={slug} onChange={(e) => { setSlug(e.target.value); setAnchor("__start"); setMessage(""); }}>
@@ -109,13 +112,13 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
           ))}
         </div>
         <label className="block space-y-2"><span>그림 설명</span><input maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full rounded-lg border p-3" /></label>
-        <button className="studio-button studio-primary" disabled={busy || !post || !caption.trim()} onClick={() => void place()}>{busy ? "저장 중…" : "이 위치에 배치 저장"}</button>
-        <p className="text-sm text-stone-600">{localStudioPreview ? "배포 없이 아래 링크에서 배치 결과를 바로 확인할 수 있습니다." : "배치 저장 후 기존 GitHub Actions 배포를 실행하거나 매일 오전 7시 예약 배포를 기다리면 반영됩니다."}</p>
+        <button className="studio-button studio-primary" disabled={busy || !post || !caption.trim()} onClick={() => void place()}>{busy ? "저장 중…" : localStudioPreview ? "이 위치에 로컬 배치" : "이 위치에 게시"}</button>
+        <p className="text-sm text-stone-600">{localStudioPreview ? "배포 없이 아래 링크에서 배치 결과를 바로 확인할 수 있습니다." : "게시와 게시 해제는 배포 없이 바로 반영됩니다. 그림 수정본을 공개하려면 같은 위치에 다시 게시해주세요."}</p>
         {message ? <p role="status" className="rounded-lg bg-orange-100 p-4 text-sm">{message}</p> : null}
-        <h2 className="font-semibold">이 글에 배치한 그림</h2>
+        <h2 className="font-semibold">이 글에 게시한 그림</h2>
         {placements.length === 0 ? <p className="text-sm text-stone-500">아직 없습니다.</p> : placements.map((item) => <div key={item.id} className="flex items-center justify-between gap-4 rounded-lg border bg-white p-4">
           <div><p>{item.caption}</p><p className="mt-1 text-xs text-stone-500">{!knownAnchors.has(item.anchor_id) ? "⚠ 연결된 문단이 없습니다. 새 위치에 배치 후 이 배치를 삭제해주세요." : item.anchor_id === "__start" ? "본문 시작" : "선택한 문단 뒤"}{item.drawing_id === drawing.id && item.preview_path !== drawing.preview_path ? " · 이전 그림 버전" : ""}</p></div>
-          <button className="studio-button" disabled={busy} onClick={() => void remove(item.id)}>배치 삭제</button>
+          <button className="studio-button" disabled={busy} onClick={() => void remove(item.id)}>{localStudioPreview ? "로컬 배치 삭제" : "게시 해제"}</button>
         </div>)}
         {post ? <Link className="inline-block text-sm underline" href={`/blog/${post.slug}`} target="_blank">{localStudioPreview ? "로컬 글 미리보기 ↗" : "공개 글 확인 ↗"}</Link> : null}
       </div>
