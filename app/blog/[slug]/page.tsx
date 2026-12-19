@@ -1,3 +1,5 @@
+import { Children, Fragment } from "react";
+import { StudioFigures } from "@/components/blog/studio-figure";
 import { ArrowLeft } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -17,18 +19,19 @@ export function generateStaticParams() {
   return posts.map((post) => ({ slug: post.slug }));
 }
 
-function BlogContent({ content }: { content: BlogContentBlock[] }) {
+function BlogContent({ content, slug }: { content: BlogContentBlock[]; slug: string }) {
   return (
     <div className="prose-cloud mt-16 max-w-none">
-      {content.map((block, index) => {
+      <StudioFigures slug={slug} anchorId="__start" />
+      {Children.toArray(content.map((block, index) => {
         if (block.type === "heading") {
           if (block.level === 1) {
-            return <h1 key={`${block.id}-${index}`}>{block.text}</h1>;
+            return <h1 id={block.id} key={`${block.id}-${index}`}>{block.text}</h1>;
           }
           if (block.level === 2) {
-            return <h2 key={`${block.id}-${index}`}>{block.text}</h2>;
+            return <h2 id={block.id} key={`${block.id}-${index}`}>{block.text}</h2>;
           }
-          return <h3 key={`${block.id}-${index}`}>{block.text}</h3>;
+          return <h3 id={block.id} key={`${block.id}-${index}`}>{block.text}</h3>;
         }
 
         if (block.type === "paragraph") {
@@ -156,7 +159,12 @@ function BlogContent({ content }: { content: BlogContentBlock[] }) {
         }
 
         return <hr key={`hr-${index}`} />;
-      })}
+      })).map((element, index) => (
+        <Fragment key={content[index].sourceId ?? index}>
+          {element}
+          {content[index].sourceId ? <StudioFigures slug={slug} anchorId={content[index].sourceId!} /> : null}
+        </Fragment>
+      ))}
     </div>
   );
 }
@@ -205,9 +213,10 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
       </header>
 
       {post.content?.length ? (
-        <BlogContent content={post.content} />
+        <BlogContent content={post.content} slug={post.slug} />
       ) : (
         <div className="prose-cloud mt-16 max-w-none">
+        <StudioFigures slug={post.slug} anchorId="__start" />
         <h2 id="overview">개요</h2>
         <p>
           이 페이지는 MDX 기반 상세 글을 렌더링하기 위한 기본 구조입니다. 현재는 예시 데이터로 본문을

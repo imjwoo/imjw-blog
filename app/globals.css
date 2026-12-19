@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+.studio-button {
+  @apply rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-100 disabled:cursor-wait disabled:opacity-50;
+}
+
+.studio-primary {
+  @apply border-orange-600 bg-orange-600 text-white hover:bg-orange-700;
+}
+
 :root {
   --background: 0 0% 100%;
   --foreground: 20 8% 10%;

@@ -576,7 +576,7 @@ export const getProjectBySlug = (slug: string) => projects.find((project) => pro
 // 문단 안의 인라인 조각. code 가 true 면 인라인 코드로 렌더된다.
 export type BlogInlineSegment = { text: string; code?: boolean };
 
-export type BlogContentBlock =
+export type BlogContentBlock = { sourceId?: string } & (
   | { type: "heading"; level: 1 | 2 | 3; text: string; id: string }
   | { type: "paragraph"; text: string; spans?: BlogInlineSegment[] }
   | { type: "quote"; text: string }
@@ -586,7 +586,7 @@ export type BlogContentBlock =
   | { type: "table"; headers: string[]; rows: string[][]; markdown?: string }
   | { type: "image"; src: string; alt?: string }
   | { type: "diagram"; src: string; alt: string; caption?: string }
-  | { type: "divider" };
+  | { type: "divider" });
 
 export type BlogPost = {
   slug: string;
