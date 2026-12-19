@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Test content and local preview isolation
+        run: npm run test:studio
+
       - name: Sync Notion posts
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

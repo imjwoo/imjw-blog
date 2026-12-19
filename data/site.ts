@@ -15,6 +15,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { notionCategoryGroups, notionPosts } from "./notion-posts";
+import { localStudioPost, localStudioPreview } from "@/lib/studio/local-preview";
 import { publicPath } from "@/lib/paths";
 
 export const navItems = [
@@ -601,7 +602,7 @@ export type BlogPost = {
   content?: BlogContentBlock[];
 };
 
-export const posts: BlogPost[] = notionPosts;
+export const posts: BlogPost[] = localStudioPreview ? [localStudioPost, ...notionPosts.filter((post) => post.slug !== localStudioPost.slug)] : notionPosts;
 
 // false면 블로그 목록·글 페이지와 홈 채팅의 글 목록을 숨기고 '준비 중'을 보여준다.
 export const blogReady = true;

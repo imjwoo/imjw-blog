@@ -1,7 +1,10 @@
 import Image from "next/image";
 import { studioPlacements } from "@/data/studio-placements";
+import { localStudioPreview } from "@/lib/studio/local-preview";
+import { LocalStudioFigures } from "./local-studio-figures";
 
 export function StudioFigures({ slug, anchorId }: { slug: string; anchorId: string }) {
+  if (localStudioPreview) return <LocalStudioFigures slug={slug} anchorId={anchorId} />;
   return studioPlacements.filter((item) => item.postSlug === slug && item.anchorId === anchorId).map((item) => (
     <figure key={item.id} className="my-10">
       <a href={item.src} target="_blank" rel="noreferrer" aria-label={`${item.caption} 원본 열기`}>
