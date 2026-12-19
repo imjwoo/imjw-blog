@@ -9,6 +9,7 @@
 - GitHub Actions Secrets 3개 등록 완료. 신규 가입과 익명 로그인 차단, Site URL 설정 완료. 소유자 로그인 계정 생성/허용 목록 등록은 미완료. 운영 배포하지 않음.
 - 기능 브랜치 실제 연결 검증 성공: https://github.com/imjwoo/imjw-blog/actions/runs/50466775529 (Notion 동기화, Supabase 동기화, 정적 빌드 성공 / NCP 업로드·캐시 퍼지 생략).
 - 검토용 초안 PR: https://github.com/imjwoo/imjw-blog/pull/3
+- 검증 시 Notion의 발행 조건에 맞는 글과 Supabase 게시 그림은 각각 0개였다. 실제 문단 배치·이미지 다운로드 검증은 계정과 게시 대상 글 준비 후 진행한다. Notion 글의 상태나 날짜를 임의로 변경하지 않았다.
 - 브라우저에서 아이콘 삽입·도형 그리기·PNG/원본 내보내기 확인. 실제 계정으로 클라우드 저장부터 배포까지의 통합 검증과 Apple Pencil 실물 검증은 남아 있음.
 
 ## 구성
