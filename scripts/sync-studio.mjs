@@ -65,7 +65,7 @@ async function main() {
     if (buffer.length > 20 * 1024 * 1024 || buffer.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("Invalid studio PNG");
     const filename = `${placement.id}.png`;
     await writeFile(path.join(root, filename), buffer);
-    published.push({ id: placement.id, postSlug: placement.post_slug, anchorId: placement.anchor_id, src: `/images/studio/${filename}`, caption: placement.caption });
+    published.push({ id: placement.id, postSlug: placement.post_slug, anchorId: placement.anchor_id, src: `/images/studio/${filename}`, caption: placement.caption, previewPath: placement.preview_path });
   }
   await writeFile("data/studio-placements.ts", `import type { PublishedDrawing } from "@/lib/studio/types";\n\nexport const studioPlacements: PublishedDrawing[] = ${JSON.stringify(published, null, 2)};\n`);
   console.log(`Synced ${published.length} published studio drawing(s).`);

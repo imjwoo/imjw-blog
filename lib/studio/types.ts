@@ -22,4 +22,14 @@ export type PublishedDrawing = {
   anchorId: string;
   src: string;
   caption: string;
+  previewPath?: string;
+};
+
+export type PublicPublication = {
+  id: string;
+  post_slug: string;
+  anchor_id: string;
+  preview_path: string;
+  caption: string;
+  updated_at: string;
 };

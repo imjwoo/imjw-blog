@@ -104,7 +104,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
       const unchanged = await scene.text() === await sceneBlob().text();
       if (unchanged) { dirtyRef.current = false; setDirty(false); }
       onSaved(saved);
-      setMessage(unchanged ? "저장했습니다. 다른 기기에서도 열 수 있습니다." : "저장 중 추가한 변경은 다시 저장해주세요.");
+      setMessage(unchanged ? "그림을 저장했습니다. 공개 글의 그림은 바뀌지 않습니다." : "저장 중 추가한 변경은 다시 저장해주세요.");
       if (place && unchanged) onPlace(saved);
     } catch (error) { setMessage(error instanceof Error ? error.message : "저장에 실패했습니다. 다시 시도해주세요."); }
     finally { setBusy(false); }
@@ -122,8 +122,8 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           try { download(sceneBlob(), `${title}.excalidraw`); } catch { setMessage("편집기를 준비하고 있습니다."); }
         }}>원본 다운로드</button>
         <button className="studio-button" disabled={busy || loading} onClick={() => void pngBlob().then((blob) => download(blob, `${title}.png`)).catch((error) => setMessage(error.message))}>PNG</button>
-        <button className="studio-button" disabled={busy || loading} onClick={() => void save()}>저장</button>
-        <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save(true)}>저장하고 블로그에 넣기</button>
+        <button className="studio-button" disabled={busy || loading} onClick={() => void save()}>그림 저장</button>
+        <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save(true)}>저장하고 게시 위치 선택</button>
       </header>
       <div className="flex items-center gap-2 overflow-x-auto border-b border-stone-200 px-3 py-2">
         <span className="shrink-0 text-xs text-stone-500">아이콘 추가</span>
