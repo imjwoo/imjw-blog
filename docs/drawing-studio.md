@@ -7,6 +7,8 @@
 - DB 스키마와 비공개 Storage 생성, RLS 권한 검사 완료. 보안 advisor 경고 없음.
 - 로컬 `.env.local`에 공개 연결 값 설정 완료. 비밀 키는 포함하지 않음.
 - GitHub Actions Secrets 3개 등록 완료. 신규 가입과 익명 로그인 차단, Site URL 설정 완료. 소유자 로그인 계정 생성/허용 목록 등록은 미완료. 운영 배포하지 않음.
+- 기능 브랜치 실제 연결 검증 성공: https://github.com/imjwoo/imjw-blog/actions/runs/50466775529 (Notion 동기화, Supabase 동기화, 정적 빌드 성공 / NCP 업로드·캐시 퍼지 생략).
+- 검토용 초안 PR: https://github.com/imjwoo/imjw-blog/pull/3
 - 브라우저에서 아이콘 삽입·도형 그리기·PNG/원본 내보내기 확인. 실제 계정으로 클라우드 저장부터 배포까지의 통합 검증과 Apple Pencil 실물 검증은 남아 있음.
 
 ## 구성
