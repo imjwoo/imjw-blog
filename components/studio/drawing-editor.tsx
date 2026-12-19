@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Excalidraw, convertToExcalidrawElements, exportToBlob, loadFromBlob, serializeAsJSON } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, Excalidraw, convertToExcalidrawElements, exportToBlob, loadFromBlob, newElementWith, serializeAsJSON } from "@excalidraw/excalidraw";
 import type { BinaryFileData, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 import { getStudioClient } from "@/lib/studio/client";
 import { saveDrawing } from "@/lib/studio/storage";
 import type { Drawing } from "@/lib/studio/types";
+import { readTextLabel, type TextLabel } from "@/lib/studio/text-label";
+import { TextLabelPicker } from "./text-label-picker";
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -33,6 +35,47 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const [labelEditor, setLabelEditor] = useState<{ id: string | null; initial: TextLabel | null } | null>(null);
+  const [lineWidth, setLineWidth] = useState(1);
+  const [lineWidthInput, setLineWidthInput] = useState("1");
+  const widthEditing = useRef(false);
+
+  function changeLineWidth(value: number) {
+    if (!api.current || !Number.isFinite(value) || value < 0.1 || value > 10) return;
+    const width = Math.round(value * 10) / 10;
+    const selected = api.current.getAppState().selectedElementIds;
+    let changed = false;
+    const elements = api.current.getSceneElements().map((element) => {
+      if (selected[element.id] && !element.isDeleted && element.type !== "image" && element.type !== "text" && element.strokeWidth !== width) {
+        changed = true;
+        return newElementWith(element, { strokeWidth: width });
+      }
+      return element;
+    });
+    api.current.updateScene({ elements, appState: { currentItemStrokeWidth: width }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    setLineWidth(width);
+    if (changed) markDirty();
+  }
+
+  function applyTextLabel(label: TextLabel, rendered: { dataURL: string; width: number; height: number }) {
+    if (!api.current || !labelEditor) return;
+    const elements = api.current.getSceneElements();
+    const target = labelEditor.id ? elements.find((element) => element.id === labelEditor.id && !element.isDeleted) : null;
+    if (labelEditor.id && (!target || target.type !== "image")) throw new Error("글상자가 삭제되었습니다. 새 글상자로 추가해주세요.");
+    const file: BinaryFileData = { id: crypto.randomUUID() as BinaryFileData["id"], mimeType: "image/png", dataURL: rendered.dataURL as BinaryFileData["dataURL"], created: Date.now() };
+    api.current.addFiles([file]);
+    const state = api.current.getAppState();
+    const oldWidth = target?.customData?.studioTextWidth;
+    const scale = target && typeof oldWidth === "number" && oldWidth > 0 ? target.width / oldWidth : 1;
+    const customData = { ...target?.customData, studioText: label, studioTextWidth: rendered.width };
+    const replacement = target?.type === "image"
+      ? newElementWith(target, { fileId: file.id, width: rendered.width * scale, height: rendered.height * scale, customData })
+      : convertToExcalidrawElements([{ type: "image", x: -state.scrollX + state.width / state.zoom.value / 2 - rendered.width / 2, y: -state.scrollY + state.height / state.zoom.value / 2 - rendered.height / 2, width: rendered.width, height: rendered.height, fileId: file.id, customData }])[0];
+    api.current.updateScene({ elements: target ? elements.map((element) => element.id === target.id ? replacement : element) : [...elements, replacement], appState: { selectedElementIds: { [replacement.id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    api.current.setActiveTool({ type: "selection" });
+    setLabelEditor(null); markDirty();
+  }
 
   useEffect(() => {
     let active = true;
@@ -125,25 +168,41 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
         <button className="studio-button" disabled={busy || loading} onClick={() => void save()}>그림 저장</button>
         <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save(true)}>저장하고 게시 위치 선택</button>
       </header>
+      <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 px-3 py-2">
+        <button className="studio-button" disabled={busy || loading} onClick={() => setLabelEditor({ id: null, initial: null })}>＋ 글상자 · 글씨체</button>
+        <button className="studio-button" disabled={busy || loading || !selectedLabel} onClick={() => {
+          const element = api.current?.getSceneElements().find((item) => item.id === selectedLabel && !item.isDeleted);
+          const label = readTextLabel(element?.customData);
+          if (element && label) setLabelEditor({ id: element.id, initial: label });
+        }}>선택 글상자 편집</button>
+        <label className="flex items-center gap-2 text-sm"><span>선 굵기</span><input aria-label="선 굵기 슬라이더" type="range" min="0.1" max="10" step="0.1" value={Math.min(10, Math.max(0.1, lineWidth))} disabled={busy || loading} onChange={(event) => changeLineWidth(Number(event.target.value))} className="w-28 accent-orange-600" /><input aria-label="선 굵기 숫자" type="number" min="0.1" max="10" step="0.1" value={lineWidthInput} disabled={busy || loading} onFocus={() => { widthEditing.current = true; }} onBlur={() => { widthEditing.current = false; setLineWidthInput(String(lineWidth)); }} onChange={(event) => { setLineWidthInput(event.target.value); if (event.target.value) changeLineWidth(Number(event.target.value)); }} className="studio-field w-20 rounded border px-2 py-1" /></label>
+        <span className="text-xs text-stone-500">선·도형 선택 시 적용 · 미선택 시 다음 선에 적용</span>
+      </div>
       <div className="flex items-center gap-2 overflow-x-auto border-b border-stone-200 px-3 py-2">
         <span className="shrink-0 text-xs text-stone-500">아이콘 추가</span>
         {["aws", "ncp", "azure", "kubernetes", "docker", "postgresql", "mysql", "terraform", "prometheus", "grafana"].map((name) => <button key={name} disabled={busy || loading} className="shrink-0 rounded border border-stone-200 px-2 py-1 text-xs hover:bg-stone-100 disabled:opacity-50" onClick={() => void addIcon(name)}>{name}</button>)}
       </div>
       {message ? <p className="border-b border-stone-200 bg-orange-50 px-4 py-2 text-sm" role="status">{message}</p> : null}
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
         {loading ? <p className="p-8">그림을 불러오고 있습니다…</p> : (
           <Excalidraw
             excalidrawAPI={(instance) => { api.current = instance; }}
             initialData={initial ?? { appState: { viewBackgroundColor: "#ffffff" } }}
             langCode="ko-KR"
             theme="light"
-            onChange={(elements) => {
+            onChange={(elements, appState) => {
+              const selected = elements.filter((element) => !element.isDeleted && appState.selectedElementIds[element.id]);
+              setSelectedLabel(selected.length === 1 && selected[0].type === "image" && readTextLabel(selected[0].customData) ? selected[0].id : null);
+              const strokeElement = selected.find((element) => element.type !== "text" && element.type !== "image");
+              setLineWidth(strokeElement?.strokeWidth ?? appState.currentItemStrokeWidth);
+              if (!widthEditing.current) setLineWidthInput(String(strokeElement?.strokeWidth ?? appState.currentItemStrokeWidth));
               const signature = JSON.stringify(elements.map((element) => [element.id, element.version, element.isDeleted]));
               if (baseline.current !== null && baseline.current !== signature) markDirty();
               baseline.current = signature;
             }}
           />
         )}
+        {labelEditor ? <TextLabelPicker initial={labelEditor.initial} onApply={applyTextLabel} onClose={() => setLabelEditor(null)} /> : null}
       </div>
     </div>
   );
