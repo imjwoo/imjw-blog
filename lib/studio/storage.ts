@@ -1,6 +1,35 @@
 import { getStudioClient } from "./client";
 import type { Drawing } from "./types";
 
+export async function removeDrawingFiles(id: string) {
+  const client = getStudioClient();
+  if (!client) throw new Error("작업실 연결 설정이 필요합니다.");
+  const files: string[] = [];
+  // List before removing so pagination never skips objects as the folder shrinks.
+  for (let offset = 0; ; offset += 100) {
+    const { data, error } = await client.storage.from("studio").list(id, { limit: 100, offset, sortBy: { column: "name", order: "asc" } });
+    if (error) throw error;
+    files.push(...data.map((item) => `${id}/${item.name}`));
+    if (data.length < 100) break;
+  }
+  for (let offset = 0; offset < files.length; offset += 100) {
+    const { error } = await client.storage.from("studio").remove(files.slice(offset, offset + 100));
+    if (error) throw error;
+  }
+}
+
+export async function deleteDrawing(drawing: Drawing) {
+  const client = getStudioClient();
+  if (!client) throw new Error("작업실 연결 설정이 필요합니다.");
+  // The FK cascades placements and public snapshots in this single transaction.
+  const { data, error } = await client.from("studio_drawings").delete()
+    .eq("id", drawing.id).eq("revision", drawing.revision).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("다른 기기에서 수정되었거나 이미 삭제된 그림입니다. 목록을 새로고침해주세요.");
+  try { await removeDrawingFiles(drawing.id); return { filesRemoved: true }; }
+  catch { return { filesRemoved: false }; }
+}
+
 export async function saveDrawing(previous: Drawing | null, title: string, scene: Blob, preview: Blob) {
   const client = getStudioClient();
   if (!client) throw new Error("작업실 연결 설정이 필요합니다.");

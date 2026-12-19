@@ -86,13 +86,13 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
 
   const knownAnchors = new Set(["__start", ...(post?.content ?? []).flatMap((block) => block.sourceId ? [block.sourceId] : [])]);
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-stone-100 text-stone-900">
+    <div className="studio-surface fixed inset-0 z-[70] overflow-y-auto bg-stone-100 text-stone-900">
       <div className="mx-auto max-w-3xl space-y-6 px-5 py-8">
         <button className="studio-button" onClick={onClose} disabled={busy}>← 작업실</button>
         <div><p className="text-sm text-orange-700">블로그에 게시</p><h1 className="mt-2 text-2xl font-semibold">{drawing.title}</h1></div>
         {localStudioPreview ? <p className="rounded-lg bg-blue-100 p-4 text-sm">로컬 미리보기입니다. 그림은 클라우드에 저장하고, 문단 배치는 이 PC 브라우저에만 저장합니다.</p> : null}
         <label className="block space-y-2"><span>글 선택</span>
-          <select className="w-full rounded-lg border p-3" value={slug} onChange={(e) => { setSlug(e.target.value); setAnchor("__start"); setMessage(""); }}>
+          <select className="studio-field w-full rounded-lg border p-3" value={slug} onChange={(e) => { setSlug(e.target.value); setAnchor("__start"); setMessage(""); }}>
             {posts.map((item) => <option key={item.slug} value={item.slug}>{item.title}</option>)}
           </select>
         </label>
@@ -111,7 +111,7 @@ export function PlacementPicker({ drawing, onClose }: { drawing: Drawing; onClos
             </div>
           ))}
         </div>
-        <label className="block space-y-2"><span>그림 설명</span><input maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full rounded-lg border p-3" /></label>
+        <label className="block space-y-2"><span>그림 설명</span><input maxLength={1000} value={caption} onChange={(e) => setCaption(e.target.value)} className="studio-field w-full rounded-lg border p-3" /></label>
         <button className="studio-button studio-primary" disabled={busy || !post || !caption.trim()} onClick={() => void place()}>{busy ? "저장 중…" : localStudioPreview ? "이 위치에 로컬 배치" : "이 위치에 게시"}</button>
         <p className="text-sm text-stone-600">{localStudioPreview ? "배포 없이 아래 링크에서 배치 결과를 바로 확인할 수 있습니다." : "게시와 게시 해제는 배포 없이 바로 반영됩니다. 그림 수정본을 공개하려면 같은 위치에 다시 게시해주세요."}</p>
         {message ? <p role="status" className="rounded-lg bg-orange-100 p-4 text-sm">{message}</p> : null}
