@@ -185,7 +185,9 @@ async function verify() {
   assert.deepEqual(checked(await userClient.from("studio_placements").select("id").eq("id", placementId), "Cascaded private placement"), []);
   assert.deepEqual(checked(await visitor.from("studio_publications").select("id").eq("id", placementId), "Cascaded public snapshot"), []);
   assert.deepEqual(checked(await userClient.storage.from("studio").list(first.id), "Removed drawing revisions"), []);
-  assert.ok((await userClient.storage.from("studio").download(second.scene_path)).error);
+  // A previously downloaded immutable URL can remain in the CDN cache. A new
+  // signature request checks current Storage metadata rather than that cache.
+  assert.ok((await userClient.storage.from("studio").createSignedUrl(second.scene_path, 60)).error);
   console.log("PASS owner-only drawing deletion, stale revision protection, atomic unpublish and all source/PNG revision cleanup");
 }
 
