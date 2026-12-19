@@ -7,6 +7,7 @@ import { TopHeader } from "./top-header";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname.startsWith("/studio")) return <>{children}</>;
   const wideContent =
     pathname === "/" ||
     pathname.startsWith("/about") ||

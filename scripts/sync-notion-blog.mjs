@@ -1,5 +1,6 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const SAFE_SLUG_PATTERN = /^[a-z0-9가-힣]+(?:-[a-z0-9가-힣]+)*$/u;
 
@@ -20,11 +21,6 @@ async function resetGeneratedBlogImages(blogImageRoot) {
 const notionToken = process.env.NOTION_TOKEN;
 const databaseId = process.env.NOTION_DATABASE_ID;
 const notionVersion = "2022-06-28";
-
-if (!notionToken || !databaseId) {
-  console.log("Skipping Notion sync: NOTION_TOKEN or NOTION_DATABASE_ID is missing.");
-  process.exit(0);
-}
 
 const rootDir = process.cwd();
 const generatedFile = path.join(rootDir, "data", "notion-posts.ts");
@@ -267,15 +263,16 @@ async function downloadImage(url, slug, index) {
 
 async function flushList(blocks, listState) {
   if (!listState.type || listState.items.length === 0) return;
-  blocks.push({ type: listState.type, items: [...listState.items] });
+  blocks.push({ type: listState.type, sourceId: listState.sourceId, items: [...listState.items] });
   listState.type = null;
   listState.items = [];
+  listState.sourceId = null;
 }
 
-async function convertBlocksToContent(blocks, slug) {
+export async function convertBlocksToContent(blocks, slug) {
   const content = [];
   const toc = [];
-  const listState = { type: null, items: [] };
+  const listState = { type: null, items: [], sourceId: null };
   let imageIndex = 1;
 
   for (const block of blocks) {
@@ -290,7 +287,7 @@ async function convertBlocksToContent(blocks, slug) {
       const text = rawText.trim();
       // Tags are already sourced from the Notion database property, so skip inline keyword metadata.
       if (text && !isKeywordParagraph(text)) {
-        content.push(spans ? { type: "paragraph", text, spans } : { type: "paragraph", text });
+        content.push(spans ? { type: "paragraph", sourceId: block.id, text, spans } : { type: "paragraph", sourceId: block.id, text });
       }
     }
 
@@ -300,39 +297,40 @@ async function convertBlocksToContent(blocks, slug) {
         const level = Number(type.replace("heading_", ""));
         const id = headingId(text);
         toc.push(text);
-        content.push({ type: "heading", level, text, id });
+        content.push({ type: "heading", sourceId: block.id, level, text, id });
       }
     }
 
     if (type === "quote") {
       const text = richTextToPlainText(block.quote.rich_text).trim();
-      if (text) content.push({ type: "quote", text });
+      if (text) content.push({ type: "quote", sourceId: block.id, text });
     }
 
     if (type === "callout") {
       const text = richTextToPlainText(block.callout.rich_text).trim();
-      if (text) content.push({ type: "quote", text });
+      if (text) content.push({ type: "quote", sourceId: block.id, text });
     }
 
     if (type === "code") {
       const code = richTextToPlainText(block.code.rich_text);
-      content.push({ type: "code", code, language: block.code.language });
+      content.push({ type: "code", sourceId: block.id, code, language: block.code.language });
     }
 
     if (type === "divider") {
-      content.push({ type: "divider" });
+      content.push({ type: "divider", sourceId: block.id });
     }
 
     if (type === "table") {
       // Notion tables expose their rows as table_row children, so fetch and preserve them as markdown-style table data.
       const tableBlock = await notionTableToContentBlock(block);
-      if (tableBlock) content.push(tableBlock);
+      if (tableBlock) content.push({ ...tableBlock, sourceId: block.id });
     }
 
     if (type === "bulleted_list_item") {
       if (listState.type !== "bulletedList") {
         await flushList(content, listState);
         listState.type = "bulletedList";
+        listState.sourceId = block.id;
       }
       listState.items.push(richTextToPlainText(block.bulleted_list_item.rich_text).trim());
     }
@@ -341,6 +339,7 @@ async function convertBlocksToContent(blocks, slug) {
       if (listState.type !== "numberedList") {
         await flushList(content, listState);
         listState.type = "numberedList";
+        listState.sourceId = block.id;
       }
       listState.items.push(richTextToPlainText(block.numbered_list_item.rich_text).trim());
     }
@@ -351,7 +350,7 @@ async function convertBlocksToContent(blocks, slug) {
       const alt = richTextToPlainText(image.caption).trim();
       const src = await downloadImage(url, slug, imageIndex);
       imageIndex += 1;
-      content.push({ type: "image", src, alt });
+      content.push({ type: "image", sourceId: block.id, src, alt });
     }
   }
 
@@ -418,6 +417,10 @@ function buildCategoryGroups(posts) {
 }
 
 async function main() {
+  if (!notionToken || !databaseId) {
+    console.log("Skipping Notion sync: NOTION_TOKEN or NOTION_DATABASE_ID is missing.");
+    return;
+  }
   const pages = await queryPublishedPages();
   const posts = [];
 
@@ -444,7 +447,9 @@ export const notionCategoryGroups: BlogCategoryGroup[] = ${JSON.stringify(catego
   );
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}
