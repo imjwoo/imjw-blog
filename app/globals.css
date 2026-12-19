@@ -10,6 +10,22 @@
   @apply border-orange-600 bg-orange-600 text-white hover:bg-orange-700;
 }
 
+.studio-surface {
+  color-scheme: light;
+}
+
+.studio-field {
+  @apply border-stone-300 bg-white text-stone-900 placeholder:text-stone-400;
+  color-scheme: light;
+  -webkit-text-fill-color: #1c1917;
+  font-size: 16px;
+}
+
+.studio-field:-webkit-autofill {
+  -webkit-text-fill-color: #1c1917;
+  -webkit-box-shadow: 0 0 0 1000px white inset;
+}
+
 :root {
   --background: 0 0% 100%;
   --foreground: 20 8% 10%;

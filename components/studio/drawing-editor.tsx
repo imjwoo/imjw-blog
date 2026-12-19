@@ -111,12 +111,12 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-white text-stone-900">
+    <div className="studio-surface fixed inset-0 z-[60] flex flex-col bg-white text-stone-900">
       <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3">
         <button className="studio-button" disabled={busy} onClick={() => {
           if (!dirtyRef.current || window.confirm("저장하지 않은 변경이 있습니다. 닫을까요?")) onClose();
         }}>← 작업실</button>
-        <input aria-label="그림 제목" disabled={busy} maxLength={200} className="min-w-0 flex-1 rounded border border-stone-300 px-3 py-2" value={title} onChange={(e) => { setTitle(e.target.value); markDirty(); }} />
+        <input aria-label="그림 제목" disabled={busy} maxLength={200} className="studio-field min-w-0 flex-1 rounded border border-stone-300 px-3 py-2" value={title} onChange={(e) => { setTitle(e.target.value); markDirty(); }} />
         <span className="text-xs text-stone-500">{dirty ? "저장하지 않음" : "저장됨"}</span>
         <button className="studio-button" disabled={busy || loading} onClick={() => {
           try { download(sceneBlob(), `${title}.excalidraw`); } catch { setMessage("편집기를 준비하고 있습니다."); }

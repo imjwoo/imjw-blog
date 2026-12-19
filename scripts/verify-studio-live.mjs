@@ -58,7 +58,7 @@ async function verify() {
   process.env.NEXT_PUBLIC_SUPABASE_URL = url;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = publishable;
   const { getStudioClient } = await import(pathToFileURL(path.join(runtime, "client.mjs")));
-  const { saveDrawing } = await import(pathToFileURL(path.join(runtime, "storage.mjs")));
+  const { saveDrawing, deleteDrawing } = await import(pathToFileURL(path.join(runtime, "storage.mjs")));
   userClient = getStudioClient();
   const owner = await createTestAccount("owner");
   checked(await admin.from("studio_admins").insert({ user_id: owner.id }), "Authorize test owner");
@@ -140,6 +140,8 @@ async function verify() {
   assert.ok(deniedUpload.error, "Non-owner upload must fail");
   const deniedDownload = await outsider.storage.from("studio").download(first.scene_path);
   assert.ok(deniedDownload.error, "Non-owner source read must fail");
+  checked(await outsider.from("studio_drawings").delete().eq("id", first.id), "Non-owner delete is filtered");
+  assert.ok(checked(await userClient.from("studio_drawings").select("id").eq("id", first.id).single(), "Owner drawing survives outsider delete"));
   checked(await outsider.from("studio_publications").update({ caption: "denied" }).eq("id", placementId), "Non-owner publication update is filtered");
   assert.equal(checked(await visitor.from("studio_publications").select("caption").eq("id", placementId).single(), "Read unchanged caption").caption, placement.caption);
   await outsider.auth.signOut();
@@ -173,6 +175,20 @@ async function verify() {
   assert.ok((await visitor.storage.from("studio").createSignedUrl(second.preview_path, 60)).error, "Unpublished PNG no longer allows new visitor URLs");
   assert.ok((await readFile(path.join(preview, "public", published[0].src))).equals(png), "Static backup must still exist");
   console.log("PASS immediate unpublish and Realtime DELETE, while the static image backup remains intact");
+
+  await assert.rejects(() => deleteDrawing(first), /다른 기기/, "Stale devices must not delete newer edits");
+  checked(await userClient.from("studio_placements").insert(placement), "Republish test drawing before deletion");
+  assert.ok(checked(await visitor.from("studio_publications").select("id").eq("id", placementId).single(), "Publication exists before drawing deletion"));
+  const deleted = await deleteDrawing(second);
+  assert.equal(deleted.filesRemoved, true);
+  assert.deepEqual(checked(await userClient.from("studio_drawings").select("id").eq("id", first.id), "Deleted gallery drawing"), []);
+  assert.deepEqual(checked(await userClient.from("studio_placements").select("id").eq("id", placementId), "Cascaded private placement"), []);
+  assert.deepEqual(checked(await visitor.from("studio_publications").select("id").eq("id", placementId), "Cascaded public snapshot"), []);
+  assert.deepEqual(checked(await userClient.storage.from("studio").list(first.id), "Removed drawing revisions"), []);
+  // A previously downloaded immutable URL can remain in the CDN cache. A new
+  // signature request checks current Storage metadata rather than that cache.
+  assert.ok((await userClient.storage.from("studio").createSignedUrl(second.scene_path, 60)).error);
+  console.log("PASS owner-only drawing deletion, stale revision protection, atomic unpublish and all source/PNG revision cleanup");
 }
 
 async function cleanup() {
