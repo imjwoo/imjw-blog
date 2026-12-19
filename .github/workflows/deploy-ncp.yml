@@ -43,11 +43,36 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: npm run sync:studio
 
+      - name: Verify live studio save and placement
+        if: github.ref != 'refs/heads/main'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          STUDIO_LIVE_VERIFY: '1'
+        run: node scripts/verify-studio-live.mjs
+
+      - name: Prepare isolated verification article
+        if: github.ref != 'refs/heads/main'
+        run: |
+          cp outputs/studio-live/data/notion-posts.ts data/notion-posts.ts
+          cp outputs/studio-live/data/studio-placements.ts data/studio-placements.ts
+          mkdir -p public/images/studio
+          cp outputs/studio-live/public/images/studio/*.png public/images/studio/
+
       - name: Build static site
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: npm run build:ncp
+
+      - name: Save isolated verification preview
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-verification-preview
+          path: out/
+          retention-days: 3
 
       - name: Upload to NCP Object Storage
         if: github.ref == 'refs/heads/main'
