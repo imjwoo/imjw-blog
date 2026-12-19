@@ -57,6 +57,9 @@ export function PublishedDrawingsProvider({ slug, children }: { slug: string; ch
       const storageChanged = (event: StorageEvent) => { if (event.key === publicationEvent) void refresh(); };
       // No row filter: DELETE payloads can contain only the primary key under RLS.
       const channel = client.channel(`published-drawings:${slug}:${crypto.randomUUID()}`)
+        .on("system", {}, (payload) => {
+          if (payload.extension === "postgres_changes" && payload.status === "ok") void refresh();
+        })
         .on("postgres_changes", { event: "*", schema: "public", table: "studio_publications" }, () => void refresh())
         .subscribe((status) => { if (status === "SUBSCRIBED") void refresh(); });
       window.addEventListener(publicationEvent, refreshVisible);

@@ -84,12 +84,17 @@ async function verify() {
   assert.ok((await visitor.storage.from("studio").createSignedUrl(first.preview_path, 60)).error, "Unpublished PNG must stay private");
   const events = [];
   let connected = false;
+  let replicationReady = false;
   const channel = visitor.channel(`studio-live-verification-${runId}`)
+    .on("system", {}, (payload) => {
+      if (payload.extension === "postgres_changes" && payload.status === "ok") replicationReady = true;
+      console.log(`Realtime extension readiness: ${payload.extension} ${payload.status}`);
+    })
     .on("postgres_changes", { event: "*", schema: "public", table: "studio_publications" }, (payload) => {
       if (payload.new?.id === placementId || payload.old?.id === placementId) events.push(payload.eventType);
     }).subscribe((status) => { if (status === "SUBSCRIBED") connected = true; });
   realtimeChannels.push({ client: visitor, channel });
-  await waitFor(() => connected, "Anonymous Realtime subscription must connect");
+  await waitFor(() => connected && replicationReady, "Anonymous Postgres Changes listener must be ready before publishing");
 
   const placement = {
     id: placementId, post_slug: slug, anchor_id: "verification-paragraph-1",
