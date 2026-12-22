@@ -9,7 +9,7 @@ import { saveDrawing } from "@/lib/studio/storage";
 import type { Drawing } from "@/lib/studio/types";
 import { readTextLabel, type TextLabel } from "@/lib/studio/text-label";
 import { TextLabelPicker } from "./text-label-picker";
-import { defaultPenWidth, maxPenWidth, penWidthToStroke, strokeToPenWidth } from "@/lib/studio/canvas-controls";
+import { defaultPenWidth, hasPropertyControls, maxPenWidth, penWidthToStroke, strokeToPenWidth } from "@/lib/studio/canvas-controls";
 import { useTouchPan } from "./use-touch-pan";
 
 function download(blob: Blob, filename: string) {
@@ -42,9 +42,28 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [lineWidth, setLineWidth] = useState(defaultPenWidth);
   const [lineWidthInput, setLineWidthInput] = useState(String(defaultPenWidth));
   const [propertiesHidden, setPropertiesHidden] = useState(false);
+  const [hasPropertyTarget, setHasPropertyTarget] = useState(false);
   const [menuCollapsed, setMenuCollapsed] = useState(false);
   const touchPan = useTouchPan(api);
   const widthEditing = useRef(false);
+
+  useEffect(() => {
+    if (!message || loading) return;
+    const timer = window.setTimeout(() => setMessage(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [message, loading]);
+
+  function toggleProperties() {
+    const hidden = !propertiesHidden;
+    setPropertiesHidden(hidden);
+    try { localStorage.setItem("imjw:studio:properties-hidden", hidden ? "1" : "0"); } catch { /* Optional preference. */ }
+    api.current?.updateScene({ appState: { openMenu: hidden ? null : "shape", zenModeEnabled: false } });
+  }
+
+  function showToolProperties(type: "freedraw" | "rectangle" | "text") {
+    api.current?.setActiveTool({ type });
+    api.current?.updateScene({ appState: { openMenu: "shape", zenModeEnabled: false } });
+  }
 
   function changeLineWidth(value: number) {
     if (!api.current || !Number.isFinite(value) || value < 0.1 || value > maxPenWidth) return;
@@ -199,10 +218,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
         <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save(true)}>저장하고 게시 위치 선택</button>
       </header>
       <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 px-3 py-2">
-        <button className="studio-button" aria-expanded={!propertiesHidden} aria-controls="studio-canvas" onClick={() => setPropertiesHidden((hidden) => {
-          try { localStorage.setItem("imjw:studio:properties-hidden", hidden ? "0" : "1"); } catch { /* Optional preference only. */ }
-          return !hidden;
-        })}>{propertiesHidden ? "설정 펼치기" : "설정 접기"}</button>
+        <button className="studio-button" disabled={loading} aria-expanded={!propertiesHidden} aria-controls="studio-canvas" onClick={toggleProperties}>{propertiesHidden ? "설정 펼치기" : "설정 접기"}</button>
         <button className="studio-button" disabled={busy || loading} onClick={() => setLabelEditor({ id: null, initial: null })}>＋ 글상자 · 글씨체</button>
         <button className="studio-button" disabled={busy || loading || !selectedLabel} onClick={() => {
           const element = api.current?.getSceneElements().find((item) => item.id === selectedLabel && !item.isDeleted);
@@ -217,7 +233,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
         {["aws", "ncp", "azure", "kubernetes", "docker", "postgresql", "mysql", "terraform", "prometheus", "grafana"].map((name) => <button key={name} disabled={busy || loading} className="shrink-0 rounded border border-stone-200 px-2 py-1 text-xs hover:bg-stone-100 disabled:opacity-50" onClick={() => void addIcon(name)}>{name}</button>)}
       </div>
       </div>
-      {message ? <p className="border-b border-stone-200 bg-orange-50 px-4 py-2 text-sm" role="status">{message}</p> : null}
+      {message ? <div className="flex items-center justify-between gap-3 border-b border-stone-200 bg-orange-50 px-4 py-2 text-sm" role="status"><p>{message}</p><button className="shrink-0 rounded px-2 py-1 text-stone-700" aria-label="안내 메시지 닫기" onClick={() => setMessage("")}>✕</button></div> : null}
       <div id="studio-canvas" className={`studio-canvas relative min-h-0 flex-1 ${propertiesHidden ? "studio-properties-hidden" : ""}`} {...touchPan}>
         {loading ? <p className="p-8">그림을 불러오고 있습니다…</p> : (
           <Excalidraw
@@ -227,6 +243,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
             theme="light"
             onChange={(elements, appState) => {
               const selected = elements.filter((element) => !element.isDeleted && appState.selectedElementIds[element.id]);
+              setHasPropertyTarget(hasPropertyControls(appState.activeTool.type, selected.length, Boolean(appState.editingTextElement)));
               setSelectedLabel(selected.length === 1 && selected[0].type === "image" && readTextLabel(selected[0].customData) ? selected[0].id : null);
               const strokeElement = selected.find((element) => element.type !== "text" && element.type !== "image");
               const displayedWidth = strokeToPenWidth(strokeElement?.strokeWidth ?? appState.currentItemStrokeWidth);
@@ -238,6 +255,10 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
             }}
           />
         )}
+        {!loading && !propertiesHidden && !hasPropertyTarget ? <section aria-label="그리기 설정" className="absolute left-3 top-20 z-20 w-52 space-y-3 rounded-xl border border-stone-200 bg-white p-4 text-sm shadow-lg">
+          <h2 className="font-semibold">그리기 설정</h2><p className="text-xs leading-5 text-stone-500">도구를 고르거나 캔버스에서 그림을 선택하면 설정이 표시됩니다.</p>
+          <div className="flex flex-wrap gap-2"><button className="studio-button" onClick={() => showToolProperties("freedraw")}>펜 설정</button><button className="studio-button" onClick={() => showToolProperties("rectangle")}>도형 설정</button><button className="studio-button" onClick={() => showToolProperties("text")}>텍스트 설정</button></div>
+        </section> : null}
         {labelEditor ? <TextLabelPicker initial={labelEditor.initial} onApply={applyTextLabel} onClose={() => setLabelEditor(null)} /> : null}
       </div>
     </div>
