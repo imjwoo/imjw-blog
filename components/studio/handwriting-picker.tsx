@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { getStudioClient } from "@/lib/studio/client";
+import { recognizeOnDevice } from "@/lib/studio/local-handwriting";
 import { recognitionText } from "@/lib/studio/handwriting";
 import { renderTextLabel, type TextLabel } from "@/lib/studio/text-label";
 import { TextLabelPicker } from "./text-label-picker";
@@ -15,6 +15,7 @@ export function HandwritingPicker({ image, onApply, onClose }: {
   const [text, setText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [progress, setProgress] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -24,21 +25,15 @@ export function HandwritingPicker({ image, onApply, onClose }: {
     <div className="flex items-center justify-between"><h2 className="font-semibold">손글씨 정리</h2><button className="studio-button" onClick={() => { request.current?.abort(); onClose(); }}>닫기</button></div>
     <p className="text-sm leading-6">선택한 필기의 한글·영어를 인식한 다음 원하는 글씨체로 바꿉니다.</p>
     <Image src={image} alt="인식할 선택 필기 미리보기" width={1600} height={1000} unoptimized className="h-auto max-h-64 w-full rounded border bg-white object-contain" />
-    <p className="text-xs leading-6 text-stone-500">‘글씨 인식’을 누르면 위 필기 이미지만 OpenAI로 전송하며 연결한 API의 사용 요금이 발생할 수 있습니다. 글 전체나 다른 그림은 보내지 않습니다. 인식 결과를 확인하고 수정한 뒤 적용하세요.</p>
+    <p className="text-xs leading-6 text-stone-500">무료 기기 내 인식입니다. 필기 이미지는 외부로 보내지 않습니다. 처음에는 모델·실행 파일 약 29MB를 내려받습니다. 한 단어나 간격이 있는 가로 글씨를 선택하면 더 잘 읽습니다. 인식 결과를 확인하고 수정한 뒤 적용하세요.</p>
     {error ? <p role="alert" className="rounded bg-orange-50 p-3 text-sm leading-6">{error}</p> : null}
+    {busy ? <p role="status" className="text-sm leading-6">{progress || "기기 내 인식을 준비하고 있어요…"}</p> : null}
     <button className="studio-button studio-primary w-full" disabled={busy} onClick={async () => {
       setBusy(true); setError("");
       request.current = new AbortController();
       try {
-        const client = getStudioClient();
-        if (!client) throw new Error("작업실 연결을 확인해주세요.");
-        const { data, error: failure } = await client.functions.invoke("recognize-handwriting", { body: { image }, signal: request.current.signal, timeout: 45000 });
-        if (failure) {
-          let detail: { error?: string } | null = null;
-          if (failure.context instanceof Response) detail = await failure.context.json().catch(() => null);
-          throw new Error(detail?.error || "필기를 인식하지 못했습니다. 인식 서비스 연결과 로그인 상태를 확인해주세요.");
-        }
-        if (!request.current.signal.aborted) setText(recognitionText(data?.text));
+        const result = await recognizeOnDevice(image, request.current.signal, setProgress);
+        if (!request.current.signal.aborted) setText(recognitionText(result));
       } catch (reason) {
         if (!request.current?.signal.aborted) setError(reason instanceof Error ? reason.message : "인식에 실패했습니다. 다시 시도해주세요.");
       } finally { if (!request.current?.signal.aborted) setBusy(false); }

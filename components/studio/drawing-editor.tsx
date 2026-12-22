@@ -13,6 +13,7 @@ import { TextLabelPicker } from "./text-label-picker";
 import { defaultPenWidth, hasPropertyControls, maxPenWidth, penWidthToStroke, strokeToPenWidth } from "@/lib/studio/canvas-controls";
 import { useTouchPan } from "./use-touch-pan";
 import { selectedHandwriting, unchangedHandwriting } from "@/lib/studio/handwriting";
+import { StudioDisplay } from "./studio-display";
 import { HandwritingPicker } from "./handwriting-picker";
 
 function download(blob: Blob, filename: string) {
@@ -237,11 +238,13 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
     <div className="studio-surface fixed inset-0 z-[60] flex flex-col bg-white text-stone-900">
       {menuCollapsed ? <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-3 py-1">
         <button className="studio-button" aria-expanded={false} aria-controls="studio-top-menu" onClick={toggleMenu}>메뉴 펼치기</button>
+        <StudioDisplay />
         <span className="truncate text-xs text-stone-500">{dirty ? "저장하지 않음" : "저장됨"}</span>
         <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save()}>{busy ? "저장 중…" : "그림 저장"}</button>
       </div> : null}
       <div id="studio-top-menu" hidden={menuCollapsed} className="shrink-0">
       <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3">
+        <StudioDisplay />
         <button className="studio-button" aria-expanded={true} aria-controls="studio-top-menu" onClick={toggleMenu}>상단 메뉴 접기</button>
         <button className="studio-button" disabled={busy} onClick={() => {
           if (!dirtyRef.current || window.confirm("저장하지 않은 변경이 있습니다. 닫을까요?")) onClose();
