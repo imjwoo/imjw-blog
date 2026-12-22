@@ -8,7 +8,7 @@ export function TextLabelPicker({ initial, onApply, onClose }: {
   onApply: (label: TextLabel, rendered: Awaited<ReturnType<typeof renderTextLabel>>) => void;
   onClose: () => void;
 }) {
-  const [label, setLabel] = useState<TextLabel>(initial ?? { version: 1, text: "", fontId: "nanumgothic", size: 32, color: "#1c1917" });
+  const [label, setLabel] = useState<TextLabel>(initial ?? { version: 1, text: "", fontId: "nanumgothic", size: 20, color: "#1c1917" });
   const [family, setFamily] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

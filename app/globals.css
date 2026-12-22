@@ -26,6 +26,22 @@
   -webkit-box-shadow: 0 0 0 1000px white inset;
 }
 
+.studio-canvas {
+  overscroll-behavior: none;
+}
+
+.studio-canvas canvas { touch-action: none; }
+
+.studio-properties-hidden .excalidraw .selected-shape-actions,
+.studio-properties-hidden .excalidraw .App-mobile-menu {
+  display: none !important;
+}
+
+/* Use the fine-width control instead of the editor's coarse 1/2/4 presets. */
+.studio-canvas .excalidraw fieldset:has(input[name="stroke-width"]) {
+  display: none;
+}
+
 :root {
   --background: 0 0% 100%;
   --foreground: 20 8% 10%;
