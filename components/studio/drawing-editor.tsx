@@ -10,11 +10,15 @@ import { saveDrawing } from "@/lib/studio/storage";
 import type { Drawing } from "@/lib/studio/types";
 import { readTextLabel, type TextLabel } from "@/lib/studio/text-label";
 import { TextLabelPicker } from "./text-label-picker";
-import { defaultPenWidth, hasPropertyControls, maxPenWidth, penWidthToStroke, strokeToPenWidth } from "@/lib/studio/canvas-controls";
+import { defaultPenWidth, hasPropertyControls, maxPenWidth, penWidthToStroke, strokeToPenWidth, storedLineWidth, titleOutline } from "@/lib/studio/canvas-controls";
 import { useTouchPan } from "./use-touch-pan";
 import { selectedHandwriting, unchangedHandwriting } from "@/lib/studio/handwriting";
 import { StudioDisplay } from "./studio-display";
 import { HandwritingPicker } from "./handwriting-picker";
+
+function savedLineWidth() {
+  try { return storedLineWidth(localStorage.getItem("imjw:studio:default-line-width")); } catch { return defaultPenWidth; }
+}
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -44,9 +48,9 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
   const [canRecognize, setCanRecognize] = useState(false);
   const [handwriting, setHandwriting] = useState<{ image: string; strokes: ExcalidrawFreeDrawElement[] } | null>(null);
-  const [labelEditor, setLabelEditor] = useState<{ id: string | null; initial: TextLabel | null } | null>(null);
-  const [lineWidth, setLineWidth] = useState(defaultPenWidth);
-  const [lineWidthInput, setLineWidthInput] = useState(String(defaultPenWidth));
+  const [labelEditor, setLabelEditor] = useState<{ id: string | null; initial: TextLabel | null; titleBox?: boolean } | null>(null);
+  const [lineWidth, setLineWidth] = useState(savedLineWidth);
+  const [lineWidthInput, setLineWidthInput] = useState(() => String(savedLineWidth()));
   const [propertiesHidden, setPropertiesHidden] = useState(false);
   const [hasPropertyTarget, setHasPropertyTarget] = useState(false);
   const [menuCollapsed, setMenuCollapsed] = useState(false);
@@ -121,8 +125,46 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
     if (changed) markDirty();
   }
 
+  function rememberLineWidth() {
+    if (!Number.isFinite(lineWidth) || lineWidth < 0.1 || lineWidth > maxPenWidth) {
+      setMessage("기본 굵기는 0.1부터 5 사이로 선택해주세요."); return;
+    }
+    try {
+      localStorage.setItem("imjw:studio:default-line-width", String(lineWidth));
+      setMessage(`기본 굵기 ${lineWidth}을 저장했습니다. 이 기기에서 새로 그리는 펜과 도형에 적용됩니다.`);
+    } catch { setMessage("기본 굵기를 저장하지 못했습니다. 브라우저 저장 공간을 확인해주세요."); }
+  }
+
+  function addTitleBox(label?: TextLabel, rendered?: { dataURL: string; width: number; height: number }) {
+    if (!api.current) return;
+    const state = api.current.getAppState();
+    const width = Math.max(360, (rendered?.width ?? 160) + 48), height = 280;
+    const x = -state.scrollX + state.width / state.zoom.value / 2 - width / 2;
+    const y = -state.scrollY + state.height / state.zoom.value / 2 - height / 2;
+    const strokeWidth = penWidthToStroke(Math.min(maxPenWidth, Math.max(0.1, lineWidth)));
+    const groupId = crypto.randomUUID();
+    const box = convertToExcalidrawElements([rendered
+      ? { type: "rectangle", x, y, width, height, strokeWidth, roughness: 0, backgroundColor: "transparent", groupIds: [groupId] }
+      : { type: "line", x: x + 24, y, width, height, points: titleOutline(width, height), strokeWidth, roughness: 0, groupIds: [groupId], customData: { studioPenTitleBox: true } }
+    ])[0];
+    const additions = [box];
+    if (label && rendered) {
+      const file: BinaryFileData = { id: crypto.randomUUID() as BinaryFileData["id"], mimeType: "image/png", dataURL: rendered.dataURL as BinaryFileData["dataURL"], created: Date.now() };
+      api.current.addFiles([file]);
+      additions.push(convertToExcalidrawElements([{ type: "image", x: x + 24, y: y - rendered.height / 2, width: rendered.width, height: rendered.height, fileId: file.id, groupIds: [groupId], customData: { studioText: label, studioTextWidth: rendered.width, studioTitleBox: box.id } }])[0]);
+    }
+    api.current.setActiveTool({ type: "selection" });
+    api.current.updateScene({ elements: [...api.current.getSceneElements(), ...additions], appState: { selectedElementIds: Object.fromEntries(additions.map(element => [element.id, true])), selectedGroupIds: { [groupId]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    setLabelEditor(null); markDirty();
+    if (!label) {
+      api.current.setActiveTool({ type: "freedraw" });
+      setMessage("윗선의 빈 칸에 펜으로 제목을 쓰세요. 박스는 선택 도구로 이동하거나 크기를 바꿀 수 있습니다.");
+    }
+  }
+
   function applyTextLabel(label: TextLabel, rendered: { dataURL: string; width: number; height: number }) {
     if (!api.current || !labelEditor) return;
+    if (labelEditor.titleBox) { addTitleBox(label, rendered); return; }
     const elements = api.current.getSceneElements();
     const target = labelEditor.id ? elements.find((element) => element.id === labelEditor.id && !element.isDeleted) : null;
     if (labelEditor.id && (!target || target.type !== "image")) throw new Error("글상자가 삭제되었습니다. 새 글상자로 추가해주세요.");
@@ -133,9 +175,18 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
     const scale = target && typeof oldWidth === "number" && oldWidth > 0 ? target.width / oldWidth : 1;
     const customData = { ...target?.customData, studioText: label, studioTextWidth: rendered.width };
     const replacement = target?.type === "image"
-      ? newElementWith(target, { fileId: file.id, width: rendered.width * scale, height: rendered.height * scale, customData })
+      ? newElementWith(target, { fileId: file.id, width: rendered.width * scale, height: rendered.height * scale, y: target.customData?.studioTitleBox ? target.y + target.height / 2 - rendered.height * scale / 2 : target.y, customData })
       : convertToExcalidrawElements([{ type: "image", x: -state.scrollX + state.width / state.zoom.value / 2 - rendered.width / 2, y: -state.scrollY + state.height / state.zoom.value / 2 - rendered.height / 2, width: rendered.width, height: rendered.height, fileId: file.id, customData }])[0];
-    api.current.updateScene({ elements: target ? elements.map((element) => element.id === target.id ? replacement : element) : [...elements, replacement], appState: { selectedElementIds: { [replacement.id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    const container = target?.customData?.studioTitleBox;
+    const updatedElements = target ? elements.map((element) => {
+      if (element.id === target.id) return replacement;
+      if (element.id === container && element.type === "rectangle" && !element.isDeleted && element.angle === 0 && target.angle === 0) {
+        const required = replacement.x - element.x + replacement.width + 24;
+        if (required > element.width) return newElementWith(element, { width: required });
+      }
+      return element;
+    }) : [...elements, replacement];
+    api.current.updateScene({ elements: updatedElements, appState: { selectedElementIds: { [replacement.id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
     api.current.setActiveTool({ type: "selection" });
     setLabelEditor(null); markDirty();
   }
@@ -148,7 +199,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           const { data, error } = await getStudioClient()!.storage.from("studio").download(drawing.scene_path);
           if (error) throw error;
           const restored = await loadFromBlob(data!, null, null);
-          if (active) { setInitial({ ...restored, appState: { ...restored.appState, currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }); setLoading(false); }
+          if (active) { setInitial({ ...restored, appState: { ...restored.appState, currentItemStrokeWidth: penWidthToStroke(savedLineWidth()), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }); setLoading(false); }
         } catch {
           if (active) setMessage("그림을 불러오지 못했습니다. 연결을 확인하고 다시 열어주세요.");
         }
@@ -261,14 +312,16 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
       <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 px-3 py-2">
         <button className="studio-button" disabled={loading} aria-expanded={!propertiesHidden} aria-controls="studio-canvas" onClick={toggleProperties}>{propertiesHidden ? "설정 펼치기" : "설정 접기"}</button>
         <button className="studio-button" disabled={busy || loading} onClick={() => { setHandwriting(null); setLabelEditor({ id: null, initial: null }); }}>＋ 글상자 · 글씨체</button>
+        <button className="studio-button" disabled={busy || loading} onClick={() => { setHandwriting(null); setLabelEditor({ id: null, titleBox: true, initial: { version: 1, text: "", fontId: "nanumgothic", size: 20, color: "#1c1917", background: "#ffffff" } }); }}>＋ 제목 박스</button>
         <button className="studio-button" disabled={busy || loading || !canRecognize} onClick={() => void prepareHandwriting()}>선택 필기 정리</button>
         <button className="studio-button" disabled={busy || loading || !selectedLabel} onClick={() => {
           const element = api.current?.getSceneElements().find((item) => item.id === selectedLabel && !item.isDeleted);
           const label = readTextLabel(element?.customData);
           if (element && label) { setHandwriting(null); setLabelEditor({ id: element.id, initial: label }); }
         }}>선택 글상자 편집</button>
-        <label className="flex items-center gap-2 text-sm"><span>선 굵기</span><input aria-label="선 굵기 슬라이더" type="range" min="0.1" max="5" step="0.1" value={Math.min(maxPenWidth, Math.max(0.1, lineWidth))} disabled={busy || loading} onChange={(event) => changeLineWidth(Number(event.target.value))} className="w-28 accent-orange-600" /><input aria-label="선 굵기 숫자" type="number" min="0.1" max="5" step="0.1" value={lineWidthInput} disabled={busy || loading} onFocus={() => { widthEditing.current = true; }} onBlur={() => { widthEditing.current = false; setLineWidthInput(String(lineWidth)); }} onChange={(event) => { setLineWidthInput(event.target.value); if (event.target.value) changeLineWidth(Number(event.target.value)); }} className="studio-field w-20 rounded border px-2 py-1" /></label>
-        <span className="text-xs text-stone-500">필기 도구: 손가락으로 화면 이동 · 선택 도구: 손가락으로 선택·이동</span>
+        <label className="flex items-center gap-2 text-sm"><span>펜·도형 선 굵기</span><input aria-label="선 굵기 슬라이더" type="range" min="0.1" max="5" step="0.1" value={Math.min(maxPenWidth, Math.max(0.1, lineWidth))} disabled={busy || loading} onChange={(event) => changeLineWidth(Number(event.target.value))} className="w-28 accent-orange-600" /><input aria-label="선 굵기 숫자" type="number" min="0.1" max="5" step="0.1" value={lineWidthInput} disabled={busy || loading} onFocus={() => { widthEditing.current = true; }} onBlur={() => { widthEditing.current = false; setLineWidthInput(String(lineWidth)); }} onChange={(event) => { setLineWidthInput(event.target.value); if (event.target.value) changeLineWidth(Number(event.target.value)); }} className="studio-field w-20 rounded border px-2 py-1" /></label>
+        <button className="studio-button" disabled={busy || loading} onClick={rememberLineWidth}>기본 굵기 저장</button>
+        <span className="text-xs text-stone-500">선택한 선·도형에도 적용 · 기본값은 이 기기에 저장<br />필기 도구: 손가락으로 화면 이동 · 선택 도구: 손가락으로 선택·이동</span>
       </div>
       <div className="flex items-center gap-2 overflow-x-auto border-b border-stone-200 px-3 py-2">
         <span className="shrink-0 text-xs text-stone-500">아이콘 추가</span>
@@ -280,14 +333,16 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
         {loading ? <p className="p-8">그림을 불러오고 있습니다…</p> : (
           <Excalidraw
             excalidrawAPI={(instance) => { api.current = instance; }}
-            initialData={initial ?? { appState: { viewBackgroundColor: "#ffffff", currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }}
+            initialData={initial ?? { appState: { viewBackgroundColor: "#ffffff", currentItemStrokeWidth: penWidthToStroke(savedLineWidth()), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }}
             langCode="ko-KR"
             theme="light"
             onChange={(elements, appState) => {
               const selected = elements.filter((element) => !element.isDeleted && appState.selectedElementIds[element.id]);
               setCanRecognize(Boolean(selectedHandwriting(elements, appState.selectedElementIds)));
               setHasPropertyTarget(hasPropertyControls(appState.activeTool.type, selected.length, Boolean(appState.editingTextElement)));
-              setSelectedLabel(selected.length === 1 && selected[0].type === "image" && readTextLabel(selected[0].customData) ? selected[0].id : null);
+              const textImage = selected.find(element => element.type === "image" && readTextLabel(element.customData));
+              const titleGroup = textImage && typeof textImage.customData?.studioTitleBox === "string" && selected.every(element => element.id === textImage.id || element.id === textImage.customData?.studioTitleBox);
+              setSelectedLabel(textImage && (selected.length === 1 || titleGroup) ? textImage.id : null);
               const strokeElement = selected.find((element) => element.type !== "text" && element.type !== "image");
               const displayedWidth = strokeToPenWidth(strokeElement?.strokeWidth ?? appState.currentItemStrokeWidth);
               setLineWidth(displayedWidth);
@@ -302,7 +357,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           <h2 className="font-semibold">그리기 설정</h2><p className="text-xs leading-5 text-stone-500">도구를 고르거나 캔버스에서 그림을 선택하면 설정이 표시됩니다.</p>
           <div className="flex flex-wrap gap-2"><button className="studio-button" onClick={() => showToolProperties("freedraw")}>펜 설정</button><button className="studio-button" onClick={() => showToolProperties("rectangle")}>도형 설정</button><button className="studio-button" onClick={() => showToolProperties("text")}>텍스트 설정</button></div>
         </section> : null}
-        {labelEditor ? <TextLabelPicker initial={labelEditor.initial} onApply={applyTextLabel} onClose={() => setLabelEditor(null)} /> : null}
+        {labelEditor ? <TextLabelPicker initial={labelEditor.initial} heading={labelEditor.titleBox ? "제목 있는 박스" : undefined} applyLabel={labelEditor.titleBox ? "제목 박스 넣기" : undefined} notice={labelEditor.titleBox ? "제목이 윗선 위에 놓인 박스를 만듭니다. 박스와 제목은 함께 이동합니다. 펜으로 쓰려면 아래의 빈 제목 칸을 선택하세요." : undefined} onBlankTitle={labelEditor.titleBox ? () => addTitleBox() : undefined} onApply={applyTextLabel} onClose={() => setLabelEditor(null)} /> : null}
         {handwriting ? <HandwritingPicker image={handwriting.image} onApply={applyHandwriting} onClose={() => setHandwriting(null)} /> : null}
       </div>
     </div>
