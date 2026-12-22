@@ -26,4 +26,7 @@ test("pen and mouse remain native, palm contact is ignored until released", () =
   assert.equal(canvasPointerAction("touch", 0, false), "pan");
   assert.equal(canvasPointerAction("touch", 1, false), "ignore");
   assert.equal(canvasPointerAction("touch", 0, true), "ignore");
+  assert.equal(canvasPointerAction("touch", 0, false, "selection"), "native");
+  assert.equal(canvasPointerAction("touch", 1, false, "selection"), "ignore");
+  assert.equal(canvasPointerAction("touch", 0, true, "selection"), "ignore");
 });

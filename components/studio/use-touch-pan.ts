@@ -37,10 +37,12 @@ export function useTouchPan(api: RefObject<ExcalidrawImperativeAPI | null>) {
       if (event.pointerType === "pen") {
         pen.current.add(event.pointerId);
         if (touches.current.size) blocked.current = true;
-        event.currentTarget.setPointerCapture(event.pointerId);
         return;
       }
       if (event.pointerType !== "touch") return;
+      // Selection must reach Excalidraw for hit testing, dragging and resize.
+      // Writing tools retain finger navigation; palms never become selections.
+      if (canvasPointerAction("touch", pen.current.size, blocked.current, api.current.getAppState().activeTool.type) === "native") return;
       stop(event);
       touches.current.set(event.pointerId, point(event));
       if (pen.current.size) blocked.current = true;

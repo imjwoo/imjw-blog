@@ -42,6 +42,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [lineWidth, setLineWidth] = useState(defaultPenWidth);
   const [lineWidthInput, setLineWidthInput] = useState(String(defaultPenWidth));
   const [propertiesHidden, setPropertiesHidden] = useState(false);
+  const [menuCollapsed, setMenuCollapsed] = useState(false);
   const touchPan = useTouchPan(api);
   const widthEditing = useRef(false);
 
@@ -102,8 +103,18 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
     try {
       const preference = localStorage.getItem("imjw:studio:properties-hidden");
       setPropertiesHidden(preference === null ? window.matchMedia("(pointer: coarse)").matches : preference === "1");
+      setMenuCollapsed(localStorage.getItem("imjw:studio:menu-collapsed") === "1");
     } catch { /* Keep the settings available if browser storage is disabled. */ }
   }, []);
+
+  function toggleMenu() {
+    setMenuCollapsed((collapsed) => {
+      try { localStorage.setItem("imjw:studio:menu-collapsed", collapsed ? "0" : "1"); } catch { /* Optional preference. */ }
+      return !collapsed;
+    });
+    // Refresh coordinates after the canvas grows/shrinks, including on iPad.
+    requestAnimationFrame(() => api.current?.refresh());
+  }
 
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
@@ -142,7 +153,8 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
       const y = -state.scrollY + (state.height / state.zoom.value) / 2 - 40;
       api.current.addFiles([file]);
       const elements = convertToExcalidrawElements([{ type: "image", x, y, width: 80, height: 80, fileId: file.id }]);
-      api.current.updateScene({ elements: [...api.current.getSceneElements(), ...elements] });
+      api.current.setActiveTool({ type: "selection" });
+      api.current.updateScene({ elements: [...api.current.getSceneElements(), ...elements], appState: { selectedElementIds: { [elements[0].id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       markDirty();
     } catch { setMessage("아이콘을 불러오지 못했습니다."); }
   }
@@ -166,7 +178,14 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
 
   return (
     <div className="studio-surface fixed inset-0 z-[60] flex flex-col bg-white text-stone-900">
+      {menuCollapsed ? <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-3 py-1">
+        <button className="studio-button" aria-expanded={false} aria-controls="studio-top-menu" onClick={toggleMenu}>메뉴 펼치기</button>
+        <span className="truncate text-xs text-stone-500">{dirty ? "저장하지 않음" : "저장됨"}</span>
+        <button className="studio-button studio-primary" disabled={busy || loading} onClick={() => void save()}>{busy ? "저장 중…" : "그림 저장"}</button>
+      </div> : null}
+      <div id="studio-top-menu" hidden={menuCollapsed} className="shrink-0">
       <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3">
+        <button className="studio-button" aria-expanded={true} aria-controls="studio-top-menu" onClick={toggleMenu}>상단 메뉴 접기</button>
         <button className="studio-button" disabled={busy} onClick={() => {
           if (!dirtyRef.current || window.confirm("저장하지 않은 변경이 있습니다. 닫을까요?")) onClose();
         }}>← 작업실</button>
@@ -191,11 +210,12 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           if (element && label) setLabelEditor({ id: element.id, initial: label });
         }}>선택 글상자 편집</button>
         <label className="flex items-center gap-2 text-sm"><span>선 굵기</span><input aria-label="선 굵기 슬라이더" type="range" min="0.1" max="5" step="0.1" value={Math.min(maxPenWidth, Math.max(0.1, lineWidth))} disabled={busy || loading} onChange={(event) => changeLineWidth(Number(event.target.value))} className="w-28 accent-orange-600" /><input aria-label="선 굵기 숫자" type="number" min="0.1" max="5" step="0.1" value={lineWidthInput} disabled={busy || loading} onFocus={() => { widthEditing.current = true; }} onBlur={() => { widthEditing.current = false; setLineWidthInput(String(lineWidth)); }} onChange={(event) => { setLineWidthInput(event.target.value); if (event.target.value) changeLineWidth(Number(event.target.value)); }} className="studio-field w-20 rounded border px-2 py-1" /></label>
-        <span className="text-xs text-stone-500">손가락으로 이동 · 펜으로 필기 · 굵기 기본 2 / 최대 5</span>
+        <span className="text-xs text-stone-500">필기 도구: 손가락으로 화면 이동 · 선택 도구: 손가락으로 선택·이동</span>
       </div>
       <div className="flex items-center gap-2 overflow-x-auto border-b border-stone-200 px-3 py-2">
         <span className="shrink-0 text-xs text-stone-500">아이콘 추가</span>
         {["aws", "ncp", "azure", "kubernetes", "docker", "postgresql", "mysql", "terraform", "prometheus", "grafana"].map((name) => <button key={name} disabled={busy || loading} className="shrink-0 rounded border border-stone-200 px-2 py-1 text-xs hover:bg-stone-100 disabled:opacity-50" onClick={() => void addIcon(name)}>{name}</button>)}
+      </div>
       </div>
       {message ? <p className="border-b border-stone-200 bg-orange-50 px-4 py-2 text-sm" role="status">{message}</p> : null}
       <div id="studio-canvas" className={`studio-canvas relative min-h-0 flex-1 ${propertiesHidden ? "studio-properties-hidden" : ""}`} {...touchPan}>

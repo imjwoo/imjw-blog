@@ -2,9 +2,10 @@ export const defaultPenWidth = 2;
 export const maxPenWidth = 5;
 export function penWidthToStroke(value: number) { return Math.round(value * 20) / 100; }
 export function strokeToPenWidth(value: number) { return Math.round(value * 50) / 10; }
-export function canvasPointerAction(type: string, activePens: number, blocked: boolean) {
+export function canvasPointerAction(type: string, activePens: number, blocked: boolean, tool = "freedraw") {
   if (type !== "touch") return "native";
-  return activePens || blocked ? "ignore" : "pan";
+  if (activePens || blocked) return "ignore";
+  return tool === "selection" ? "native" : "pan";
 }
 
 export type TouchPoint = { x: number; y: number };
