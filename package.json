@@ -11,10 +11,10 @@
     "start": "next start",
     "lint": "eslint .",
     "sync:studio": "node scripts/sync-studio.mjs",
-    "test:studio": "node --test scripts/sync-studio.test.mjs scripts/sync-notion-blog.test.mjs scripts/local-studio.test.mjs scripts/publications.test.mjs scripts/studio-text.test.mjs scripts/canvas-controls.test.mjs scripts/handwriting.test.mjs scripts/handwriting-server.test.mjs scripts/local-handwriting.test.mjs",
+    "test:studio": "node --test scripts/sync-studio.test.mjs scripts/sync-notion-blog.test.mjs scripts/local-studio.test.mjs scripts/publications.test.mjs scripts/studio-text.test.mjs scripts/canvas-controls.test.mjs scripts/handwriting.test.mjs scripts/handwriting-server.test.mjs scripts/local-handwriting.test.mjs scripts/pdf-notes.test.mjs",
     "dev:studio": "node scripts/dev-studio.mjs",
-    "prebuild": "node scripts/prepare-ocr-runtime.mjs",
-    "prebuild:ncp": "node scripts/prepare-ocr-runtime.mjs"
+    "prebuild": "node scripts/prepare-ocr-runtime.mjs && node scripts/prepare-pdf-runtime.mjs",
+    "prebuild:ncp": "node scripts/prepare-ocr-runtime.mjs && node scripts/prepare-pdf-runtime.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
@@ -29,6 +29,8 @@
     "next": "^15.3.2",
     "next-themes": "^0.4.6",
     "onnxruntime-web": "1.31.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "simple-icons": "^16.21.0",
