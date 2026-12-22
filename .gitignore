@@ -39,3 +39,5 @@ AGENTS.md
 # Cloudflare Worker local configuration and state
 analytics-worker/wrangler.jsonc
 analytics-worker/.wrangler/
+
+/public/ocr-runtime/

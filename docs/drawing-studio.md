@@ -22,21 +22,19 @@
 ### 손글씨를 글씨체로 변환
 
 1. 선택 도구로 한글·영어 손글씨 획만 선택하고 `선택 필기 정리`를 누른다. 도형·이미지가 섞인 선택, 400획 또는 40,000점을 넘는 선택은 받지 않는다.
-2. 선택 부분의 미리보기를 확인하고 `글씨 인식`을 누른다. 이때만 선택한 PNG를 Supabase 소유자 전용 함수에서 OpenAI로 전송한다. 인식 API는 별도 사용 요금이 발생한다.
+2. 선택 부분의 미리보기를 확인하고 `글씨 인식`을 누른다. 첫 실행에 자체 호스팅 모델·런타임 약 29MB를 내려받고, 필기는 브라우저의 Web Worker + ONNX Runtime WASM에서 처리한다. 인식 이미지는 서버나 외부 API에 전송하지 않으며 API 사용료가 없다. 그림 저장·게시는 기존 Supabase 흐름을 유지한다.
 3. 결과를 확인·수정하고 글씨체·크기·색상을 고른 뒤 적용한다. 원래 획의 위치에 편집 가능한 글상자로 교체한다. 적용 전에는 원본을 수정하지 않으며, 인식 중 원본이 변경·삭제되면 교체하지 않는다. 적용은 실행 취소할 수 있다.
-4. 교체 후에도 `선택 글상자 편집`으로 내용을 수정한다. 원본 획 사본은 비공개 그림 JSON의 `customData.studioHandwritingOriginal`에 보관한다. 공개 PNG에는 획 데이터나 API 키를 포함하지 않는다.
+4. 교체 후에도 `선택 글상자 편집`으로 내용을 수정한다. 원본 획 사본은 비공개 그림 JSON의 `customData.studioHandwritingOriginal`에 보관한다.
 
-현재 서버는 `HANDWRITING_ENABLED=true`와 `OPENAI_API_KEY`가 모두 설정되기 전까지 외부 인식을 호출하지 않는다. 키를 발급받는 것과 실제 사용 가능한 크레딧/결제 설정은 별개이며 ChatGPT 구독과 API 결제도 별개다. 키는 채팅·Git·브라우저 설정에 넣지 않고 Supabase Dashboard → Edge Functions → Secrets에 사용자가 직접 등록한다.
+모델은 Apache-2.0 `Rebeccaaaaaaaa/korean-handwriting-rec`의 고정 리비전이며 출처·라이선스는 `public/models/handwriting/NOTICE.md`에 기록한다. 한글 사전에 영문도 포함된다. 실제 필기체에 따라 오인식하며 특히 영어 흘림체·붙은 줄·도형이 섞인 필기는 약할 수 있다. 가로로 쓴 한 단어·한 줄씩 선택하는 사용을 권장한다. 빈 행으로 나뉜 최대 8줄, 한 줄 모델 입력 폭 1536까지 허용한다. 결과는 확인 후 적용하며 낮은 확신도·빈 결과는 적용하지 않는다. 세로쓰기·수식 레이아웃을 보존하는 문서 인식 기능은 아니다.
 
-- `OPENAI_API_KEY`: 사용자의 프로젝트 API 키.
-- `HANDWRITING_ENABLED`: 실제 사용을 시작할 때만 `true`. 중지하려면 `false`.
-- `HANDWRITING_MODEL`: 선택 사항. 기본은 이미지 입력과 Structured Outputs를 지원하는 `gpt-5.4-mini-2026-03-17`. 모델 가용성/계정 권한은 실제 연동 시 다시 확인한다.
+WASM은 단일 스레드로 실행하므로 iPad에서 WebGPU와 SharedArrayBuffer가 필요 없다. Worker 종료(닫기/150초 시간 제한/완료)로 실행 메모리를 반환한다. 최신 Safari/Chrome이 필요하며 실제 기기별 메모리·속도 차이가 있다. 초기 모델 다운로드에는 인터넷이 필요하고 이 변경은 작업실 전체의 오프라인 저장을 제공하지 않는다. 모델을 다른 서비스에서 가져오거나 외부 인식으로 전환하는 자동 대체 경로가 없다.
 
-함수 `recognize-handwriting`은 `supabase/functions/recognize-handwriting/index.js`와 `handler.mjs`를 함께 배포하고 JWT 검증을 켠다. 함수 안에서도 Auth 사용자와 기존 `studio_admins` RLS 허용 목록을 검증한다. 관리자 키를 쓰지 않는다. 요청은 4MB, PNG는 1600×1600 이하, 결과는 1000자 이하이며 외부 호출은 30초 제한·재시도 없음이다. 프로세스당 소유자별 1분 8회 제한은 보완 수단이며 과금 상한을 보장하지 않는다. 별도 과금 설정을 확인한다.
+과거 `recognize-handwriting` Supabase 함수는 JWT를 유지한 채 410 응답만 반환하도록 퇴역시켰다. `OPENAI_API_KEY` 또는 `HANDWRITING_ENABLED` 값과 무관하게 유료 호출이 불가능하다. 기존 서버 처리기와 모의 테스트는 이력 검증용이며 프로덕션 진입점에서 가져오지 않는다.
 
-`store:false`로 응답 저장을 요청하지 않고 우리 함수에서 이미지나 인식 결과를 로그/DB에 저장하지 않는다. 제공자 측 데이터 취급은 제공자의 정책을 따른다. 글씨 인식은 정확도를 보장하지 않으며 적용 전에 확인한다. 실제 한영 손글씨 인식 품질과 과금 테스트는 키 등록 및 사용 승인 뒤 진행한다.
+### 아이패드 전체화면
 
-공식 안내: [API 키 발급](https://help.openai.com/en/articles/4936850-where-do-i-find-my-openai-api-key), [별도 API 결제](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform), [모델](https://developers.openai.com/api/docs/models/gpt-5.4-mini), [함수 Secrets](https://supabase.com/docs/guides/functions/secrets).
+`전체화면`은 브라우저가 Fullscreen API를 지원하면 직접 전체화면으로 전환한다. 지원하지 않거나 거부하면 홈 화면 앱 안내를 표시한다. `홈 화면 앱`에서도 안내를 연다. Safari에서 `/studio/`를 공유 → 홈 화면에 추가하고, 웹 앱으로 열기를 켠 뒤 추가된 아이콘으로 실행하면 주소창과 탭 없이 사용한다. manifest는 작업실 범위에만 적용하며 별도 앱 아이콘과 Apple 웹 앱 메타데이터를 제공한다. 상태 표시줄은 OS가 관리한다. 저장하지 않은 브라우저 그림은 앱을 열기 전에 저장해야 한다.
 
 - **그림 저장**: 편집 가능한 원본과 PNG를 비공개 작업실에 저장한다. 공개 글의 그림은 바뀌지 않는다.
 - **저장하고 게시 위치 선택**: 그림을 저장한 뒤 글과 문단을 고르는 화면을 연다. 이 단계만으로 게시하지 않는다.
