@@ -7,6 +7,9 @@ export function canvasPointerAction(type: string, activePens: number, blocked: b
   if (activePens || blocked) return "ignore";
   return tool === "selection" ? "native" : "pan";
 }
+export function hasPropertyControls(tool: string, selectedCount: number, editingText = false) {
+  return selectedCount > 0 || editingText || !["selection", "eraser", "hand", "laser", "custom"].includes(tool);
+}
 
 export type TouchPoint = { x: number; y: number };
 export type Viewport = { scrollX: number; scrollY: number; zoom: number };

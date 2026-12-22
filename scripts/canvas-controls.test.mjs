@@ -4,7 +4,14 @@ import test from "node:test";
 import ts from "typescript";
 const source = await readFile(new URL("../lib/studio/canvas-controls.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { defaultPenWidth, maxPenWidth, penWidthToStroke, strokeToPenWidth, touchViewport, canvasPointerAction } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+const { defaultPenWidth, maxPenWidth, penWidthToStroke, strokeToPenWidth, touchViewport, canvasPointerAction, hasPropertyControls } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+
+test("empty selection and navigation tools show a settings chooser instead of a blank panel", () => {
+  for (const tool of ["selection", "hand", "eraser", "laser"]) assert.equal(hasPropertyControls(tool, 0), false);
+  for (const tool of ["freedraw", "rectangle", "text", "image"]) assert.equal(hasPropertyControls(tool, 0), true);
+  assert.equal(hasPropertyControls("selection", 1), true);
+  assert.equal(hasPropertyControls("selection", 0, true), true);
+});
 
 test("pen scale defaults to 2, caps at 5 and renders fine fractional strokes", () => {
   assert.equal(defaultPenWidth, 2);
