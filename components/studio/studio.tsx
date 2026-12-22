@@ -10,9 +10,11 @@ import { deleteDrawing, removeDrawingFiles } from "@/lib/studio/storage";
 import { notifyPublicationChange } from "@/lib/studio/publication-state";
 import type { Drawing } from "@/lib/studio/types";
 import { DrawingEditor } from "./editor-loader";
+import { PdfNotes } from "./pdf-notes";
 import { PlacementPicker } from "./placement-picker";
 
 export function Studio() {
+  const [area, setArea] = useState<"drawing" | "pdf">("drawing");
   const client = getStudioClient();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [owner, setOwner] = useState(false);
@@ -127,6 +129,8 @@ export function Studio() {
         <div className="flex gap-2"><button className="studio-button" disabled={busy} onClick={() => void refresh()}>새로고침</button><button className="studio-button" onClick={() => void client.auth.signOut()}>로그아웃</button><button className="studio-button studio-primary" onClick={() => setEditor({ drawing: null })}>＋ 새 그림</button></div>
       </header>
       <main className="mx-auto max-w-6xl px-6 py-10">
+        <nav aria-label="작업실 영역" className="mb-8 flex gap-2"><button className={`studio-button ${area === "drawing" ? "studio-primary" : ""}`} aria-pressed={area === "drawing"} onClick={() => setArea("drawing")}>그림</button><button className={`studio-button ${area === "pdf" ? "studio-primary" : ""}`} aria-pressed={area === "pdf"} onClick={() => setArea("pdf")}>PDF 노트</button></nav>
+        {area === "pdf" ? <PdfNotes /> : <>
         {localStudioPreview ? <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-7">로컬 연습 모드 · 그림은 클라우드에 저장되며 문단 배치는 이 브라우저에만 남습니다. <Link className="underline" href="/blog/local-drawing-playground">연습 글 열기 ↗</Link></div> : null}
         <h2 className="text-2xl font-semibold">내 그림</h2><p className="mt-3 text-sm leading-7 text-stone-500">아이패드에서는 펜으로, PC에서는 도형과 화살표로 그려보세요. 편집기의 이미지 도구로 기존 이미지도 넣을 수 있습니다.</p>
         {message ? <p className="mt-5 rounded-lg bg-orange-100 p-4 text-sm" role="status">{message}</p> : null}
@@ -137,6 +141,7 @@ export function Studio() {
             <div className="border-t p-4"><h3 className="truncate font-semibold">{drawing.title}</h3><p className="mt-1 text-xs text-stone-500">{new Date(drawing.updated_at).toLocaleString("ko-KR")} · 버전 {drawing.revision}</p><div className="mt-4 flex flex-wrap gap-2"><button className="studio-button" disabled={busy} onClick={() => setEditor({ drawing })}>편집</button><button className="studio-button" disabled={busy} onClick={() => setPlacement(drawing)}>블로그에 게시</button><button className="studio-button !text-red-700" disabled={busy} aria-label={`${drawing.title} 삭제`} onClick={() => void remove(drawing)}>삭제</button></div></div>
           </article>)}</div>
         )}
+        </>}
       </main>
       {editor ? <DrawingEditor key={editor.drawing?.id ?? "new"} drawing={editor.drawing} onClose={() => { setEditor(null); void refresh(); }} onSaved={() => { /* Keep the editor's initial scene stable across saves. */ }} onPlace={(drawing) => { setEditor(null); setPlacement(drawing); void refresh(); }} /> : null}
       {placement ? <PlacementPicker drawing={placement} onClose={() => setPlacement(null)} /> : null}

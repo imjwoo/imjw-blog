@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import ts from "typescript";
+import { PDFDocument } from "pdf-lib";
 import { createClient } from "@supabase/supabase-js";
 
 const root = process.cwd();
@@ -20,6 +21,8 @@ const accounts = [];
 const drawingId = crypto.randomUUID();
 const placementId = crypto.randomUUID();
 const files = [];
+let pdfNoteId;
+let pdfOwnerId;
 const runId = crypto.randomUUID();
 const slug = `studio-verification-${runId}`;
 const runtime = await mkdtemp(path.join(root, ".studio-live-runtime-"));
@@ -50,10 +53,10 @@ async function createTestAccount(label) {
 
 async function verify() {
   // Run the production saveDrawing implementation, transpiling only its TS syntax.
-  for (const name of ["client", "storage"]) {
+  for (const name of ["client", "storage", "pdf-notes", "pdf-storage"]) {
     const source = await readFile(path.join(root, `lib/studio/${name}.ts`), "utf8");
     const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-    await writeFile(path.join(runtime, `${name}.mjs`), output.replace('from "./client"', 'from "./client.mjs"'));
+    await writeFile(path.join(runtime, `${name}.mjs`), output.replace(/from (['"])(\.\/[^'"]+)\1/g, (_match, quote, name) => `from ${quote}${name}.mjs${quote}`));
   }
   process.env.NEXT_PUBLIC_SUPABASE_URL = url;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = publishable;
@@ -64,6 +67,35 @@ async function verify() {
   checked(await admin.from("studio_admins").insert({ user_id: owner.id }), "Authorize test owner");
   checked(await userClient.auth.signInWithPassword({ email: owner.email, password: owner.password }), "Owner login");
   owner.password = "";
+
+  const { savePdfNote, loadPdfNote } = await import(pathToFileURL(path.join(runtime, "pdf-storage.mjs")));
+  const pdf = await PDFDocument.create(); pdf.addPage([600,800]); pdf.addPage([400,600]);
+  const pdfSource = await pdf.save();
+  const pdfInk = { version:1,pages:{1:[{id:"verification-stroke",color:"#e54824",width:2,opacity:1,points:[[0.1,0.2],[0.8,0.3]]}]}};
+  const pdfFirst = await savePdfNote(null, `Verification PDF ${runId}`, pdfSource, 2, pdfInk);
+  pdfNoteId = pdfFirst.id; pdfOwnerId = owner.id;
+  const reopened = await loadPdfNote(pdfFirst);
+  assert.ok(Buffer.from(reopened.source).equals(Buffer.from(pdfSource)));
+  assert.deepEqual(reopened.ink,pdfInk);
+  const pdfSecond = await savePdfNote(pdfFirst, `Edited PDF ${runId}`, pdfSource, 2, {version:1,pages:{2:pdfInk.pages[1]}});
+  assert.equal(pdfSecond.revision,2);
+  await assert.rejects(()=>savePdfNote(pdfFirst,"Stale PDF",pdfSource,2,pdfInk),/다른 기기/);
+  const anonymousPdf = createClient(url,publishable,options);
+  const anonRows = await anonymousPdf.from("studio_pdf_notes").select("id").eq("id",pdfNoteId);
+  assert.ok(anonRows.error || !anonRows.data?.length);
+  assert.ok((await anonymousPdf.storage.from("studio-pdf-notes").createSignedUrl(pdfSecond.source_path,60)).error);
+  const publicResponse = await fetch(`${url}/storage/v1/object/public/studio-pdf-notes/${pdfSecond.source_path}`);
+  assert.notEqual(publicResponse.status,200);
+  const pdfOutsider = await createTestAccount("pdf-outsider");
+  const outsiderPdfClient = createClient(url,publishable,options);
+  checked(await outsiderPdfClient.auth.signInWithPassword({email:pdfOutsider.email,password:pdfOutsider.password}),"PDF outsider login");
+  const outsiderRows = checked(await outsiderPdfClient.from("studio_pdf_notes").select("id").eq("id",pdfNoteId),"PDF outsider query");
+  assert.deepEqual(outsiderRows,[]);
+  assert.ok((await outsiderPdfClient.storage.from("studio-pdf-notes").download(pdfSecond.annotation_path)).error);
+  const outsiderUpdate=await outsiderPdfClient.from("studio_pdf_notes").update({title:"forbidden"}).eq("id",pdfNoteId).select();
+  assert.ok(outsiderUpdate.error || !outsiderUpdate.data?.length);
+  await outsiderPdfClient.auth.signOut();
+  console.log("PASS private PDF save, original reload, ink edit, stale revision rejection, anonymous/public/outsider access denied");
 
   const scene = await readFile(path.join(root, "scripts/fixtures/studio.excalidraw"));
   const png = await readFile(path.join(root, "scripts/fixtures/studio.png"));
@@ -200,6 +232,17 @@ async function cleanup() {
     const listing = await admin.storage.from("studio").list(idFile, { limit: 100 });
     if (listing.error) failures.push("list test files");
     else files.push(...listing.data.map((item) => `${idFile}/${item.name}`));
+  }
+  if (pdfNoteId && pdfOwnerId) {
+    const prefix = `${pdfOwnerId}/${pdfNoteId}`;
+    const listing = await admin.storage.from("studio-pdf-notes").list(prefix,{limit:1000});
+    if(listing.error) failures.push("list PDF verification files");
+    else {
+      const removal = await admin.storage.from("studio-pdf-notes").remove(listing.data.map(item=>`${prefix}/${item.name}`));
+      if(removal.error) failures.push(removal.error.message);
+    }
+    const deletion = await admin.from("studio_pdf_notes").delete().eq("id",pdfNoteId);
+    if(deletion.error)failures.push(deletion.error.message);
   }
   for (const result of [
     await admin.from("studio_placements").delete().eq("id", placementId),

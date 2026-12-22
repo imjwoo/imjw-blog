@@ -41,3 +41,7 @@ analytics-worker/wrangler.jsonc
 analytics-worker/.wrangler/
 
 /public/ocr-runtime/
+
+/public/pdf-runtime/
+
+/.pdf-test-runtime-*/
