@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { loadStudioFont, renderTextLabel, studioFonts, type TextLabel } from "@/lib/studio/text-label";
 
-export function TextLabelPicker({ initial, onApply, onClose, heading, applyLabel, notice }: {
+export function TextLabelPicker({ initial, onApply, onClose, heading, applyLabel, notice, onBlankTitle }: {
   initial: TextLabel | null;
   onApply: (label: TextLabel, rendered: Awaited<ReturnType<typeof renderTextLabel>>) => void;
   onClose: () => void;
   heading?: string;
   applyLabel?: string;
   notice?: string;
+  onBlankTitle?: () => void;
 }) {
   const [label, setLabel] = useState<TextLabel>(initial ?? { version: 1, text: "", fontId: "nanumgothic", size: 20, color: "#1c1917" });
   const [family, setFamily] = useState("");
@@ -36,6 +37,7 @@ export function TextLabelPicker({ initial, onApply, onClose, heading, applyLabel
       <div className="rounded-lg border border-stone-200 bg-stone-50 p-4"><p className="mb-3 text-xs text-stone-500">미리보기{family ? "" : " · 글씨체 불러오는 중…"}</p><p className="whitespace-pre-wrap break-words" style={{ fontFamily: family ? `"${family}"` : undefined, fontSize: `${label.size}px`, lineHeight: 1.6, color: label.color }}>{label.text || "생각을 그리는 작업실\nClient → Server"}</p></div>
       <p className="text-xs leading-6 text-stone-500">넣은 뒤 캔버스에서 이동하거나 크기를 조절하세요. 다시 수정하려면 글상자를 선택하고 ‘선택 글상자 편집’을 누르세요.</p>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
+      {onBlankTitle ? <button type="button" className="studio-button w-full" disabled={busy} onClick={onBlankTitle}>빈 제목 칸 만들고 펜으로 쓰기</button> : null}
       <button disabled={busy || !family || !label.text.trim()} className="studio-button studio-primary w-full">{busy ? "적용 중…" : applyLabel ?? (initial ? "글상자 수정 적용" : "캔버스에 글상자 넣기")}</button>
     </form>
   </section>;

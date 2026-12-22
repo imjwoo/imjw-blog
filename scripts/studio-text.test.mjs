@@ -31,3 +31,10 @@ test("all six Korean choices ship compressed font files and OFL licenses", async
     assert.match(await readFile(new URL("OFL.txt", base), "utf8"), /SIL OPEN FONT LICENSE/i);
   }
 });
+
+
+test("title labels retain an opaque white backing through saved metadata", () => {
+  const value = { version: 1, text: "Controlplane", fontId: "nanumgothic", size: 20, color: "#1c1917", background: "#ffffff" };
+  assert.deepEqual(readTextLabel(JSON.parse(JSON.stringify({studioText:value}))),value);
+  assert.equal(readTextLabel({studioText:{...value,background:"url(remote)"}}),null);
+});

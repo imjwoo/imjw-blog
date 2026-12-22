@@ -4,7 +4,7 @@ import test from "node:test";
 import ts from "typescript";
 const source = await readFile(new URL("../lib/studio/canvas-controls.ts", import.meta.url), "utf8");
 const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { defaultPenWidth, maxPenWidth, penWidthToStroke, strokeToPenWidth, touchViewport, canvasPointerAction, hasPropertyControls } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+const { defaultPenWidth, maxPenWidth, penWidthToStroke, strokeToPenWidth, touchViewport, canvasPointerAction, hasPropertyControls, storedLineWidth, titleOutline } = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 
 test("empty selection and navigation tools show a settings chooser instead of a blank panel", () => {
   for (const tool of ["selection", "hand", "eraser", "laser"]) assert.equal(hasPropertyControls(tool, 0), false);
@@ -36,4 +36,19 @@ test("pen and mouse remain native, palm contact is ignored until released", () =
   assert.equal(canvasPointerAction("touch", 0, false, "selection"), "native");
   assert.equal(canvasPointerAction("touch", 1, false, "selection"), "ignore");
   assert.equal(canvasPointerAction("touch", 0, true, "selection"), "ignore");
+});
+
+
+test("saved line defaults reject corrupt storage and keep fine widths", () => {
+  for (const value of [null, "", " ", "NaN", "Infinity", "0", "-1", "5.1", "no"]) assert.equal(storedLineWidth(value), 2);
+  for (const value of ["0.1", "0.5", "2", "5"]) assert.equal(storedLineWidth(value), Number(value));
+  assert.equal(storedLineWidth("1.26"), 1.3);
+});
+
+test("pen title outline is one open path with a blank top gap and complete sides", () => {
+  const points = titleOutline(360, 280);
+  assert.deepEqual(points[0], [0, 0]);
+  assert.deepEqual(points.at(-1), [160, 0]);
+  assert.deepEqual(points.slice(1,-1), [[-24,0],[-24,280],[336,280],[336,0]]);
+  assert.equal(Math.max(...points.map(p=>p[0]))-Math.min(...points.map(p=>p[0])),360);
 });

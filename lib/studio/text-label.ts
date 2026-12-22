@@ -9,6 +9,7 @@ export const studioFonts = [
 
 export type TextLabel = {
   version: 1;
+  background?: "#ffffff";
   text: string;
   fontId: typeof studioFonts[number]["id"];
   size: number;
@@ -17,7 +18,7 @@ export type TextLabel = {
 
 export function readTextLabel(customData?: Record<string, unknown>): TextLabel | null {
   const value = customData?.studioText as Partial<TextLabel> | undefined;
-  if (!value || value.version !== 1 || typeof value.text !== "string" || !value.text.trim() || value.text.length > 1000
+  if (!value || (value.background !== undefined && value.background !== "#ffffff") || value.version !== 1 || typeof value.text !== "string" || !value.text.trim() || value.text.length > 1000
     || !studioFonts.some((font) => font.id === value.fontId)
     || typeof value.size !== "number" || !Number.isFinite(value.size) || value.size < 16 || value.size > 96
     || typeof value.color !== "string" || !/^#[0-9a-f]{6}$/i.test(value.color)) return null;
@@ -63,6 +64,7 @@ export async function renderTextLabel(label: TextLabel) {
   const scale = Math.min(2, 4096 / Math.max(width, height));
   canvas.width = Math.ceil(width * scale);
   canvas.height = Math.ceil(height * scale);
+  if (label.background) { context.fillStyle = label.background; context.fillRect(0, 0, canvas.width, canvas.height); }
   context.scale(scale, scale);
   context.font = `${label.size}px "${family}"`;
   context.textBaseline = "top";
