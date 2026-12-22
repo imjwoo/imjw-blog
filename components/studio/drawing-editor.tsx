@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CaptureUpdateAction, Excalidraw, convertToExcalidrawElements, exportToBlob, loadFromBlob, newElementWith, serializeAsJSON } from "@excalidraw/excalidraw";
+import { CaptureUpdateAction, Excalidraw, convertToExcalidrawElements, exportToBlob, getCommonBounds, loadFromBlob, newElementWith, serializeAsJSON } from "@excalidraw/excalidraw";
+import type { ExcalidrawFreeDrawElement } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFileData, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from "@excalidraw/excalidraw/types";
 import "@excalidraw/excalidraw/index.css";
 import { getStudioClient } from "@/lib/studio/client";
@@ -11,6 +12,8 @@ import { readTextLabel, type TextLabel } from "@/lib/studio/text-label";
 import { TextLabelPicker } from "./text-label-picker";
 import { defaultPenWidth, hasPropertyControls, maxPenWidth, penWidthToStroke, strokeToPenWidth } from "@/lib/studio/canvas-controls";
 import { useTouchPan } from "./use-touch-pan";
+import { selectedHandwriting, unchangedHandwriting } from "@/lib/studio/handwriting";
+import { HandwritingPicker } from "./handwriting-picker";
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -38,6 +41,8 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
+  const [canRecognize, setCanRecognize] = useState(false);
+  const [handwriting, setHandwriting] = useState<{ image: string; strokes: ExcalidrawFreeDrawElement[] } | null>(null);
   const [labelEditor, setLabelEditor] = useState<{ id: string | null; initial: TextLabel | null } | null>(null);
   const [lineWidth, setLineWidth] = useState(defaultPenWidth);
   const [lineWidthInput, setLineWidthInput] = useState(String(defaultPenWidth));
@@ -46,6 +51,39 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
   const [menuCollapsed, setMenuCollapsed] = useState(false);
   const touchPan = useTouchPan(api);
   const widthEditing = useRef(false);
+
+  async function prepareHandwriting() {
+    if (!api.current) return;
+    const strokes = selectedHandwriting(api.current.getSceneElements(), api.current.getAppState().selectedElementIds);
+    if (!strokes) { setMessage("선택 도구로 손글씨 획만 선택해주세요. 도형·이미지는 제외하고 한 문장씩 선택해주세요."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const snapshot = JSON.parse(JSON.stringify(strokes)) as ExcalidrawFreeDrawElement[];
+      const blob = await exportToBlob({ elements: snapshot, files: {}, appState: { ...api.current.getAppState(), exportBackground: true, viewBackgroundColor: "#ffffff", exportWithDarkMode: false }, mimeType: "image/png", exportPadding: 24, maxWidthOrHeight: 1600 });
+      const image = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("필기 미리보기를 만들지 못했습니다."));
+        reader.onerror = () => reject(new Error("필기 미리보기를 만들지 못했습니다."));
+        reader.readAsDataURL(blob);
+      });
+      setLabelEditor(null); setHandwriting({ image, strokes: snapshot });
+    } catch { setMessage("필기 미리보기를 만들지 못했습니다. 선택 영역을 줄여 다시 시도해주세요."); }
+    finally { setBusy(false); }
+  }
+
+  function applyHandwriting(label: TextLabel, rendered: { dataURL: string; width: number; height: number }) {
+    if (!api.current || !handwriting) return;
+    const elements = api.current.getSceneElements();
+    if (!unchangedHandwriting(elements, handwriting.strokes)) throw new Error("인식 중 원래 필기가 바뀌었습니다. 닫고 다시 선택해주세요.");
+    const [x, y] = getCommonBounds(handwriting.strokes);
+    const file: BinaryFileData = { id: crypto.randomUUID() as BinaryFileData["id"], mimeType: "image/png", dataURL: rendered.dataURL as BinaryFileData["dataURL"], created: Date.now() };
+    api.current.addFiles([file]);
+    const replacement = convertToExcalidrawElements([{ type: "image", x, y, width: rendered.width, height: rendered.height, fileId: file.id, customData: { studioText: label, studioTextWidth: rendered.width, studioHandwritingOriginal: handwriting.strokes } }])[0];
+    const ids = new Set(handwriting.strokes.map((stroke) => stroke.id));
+    api.current.setActiveTool({ type: "selection" });
+    api.current.updateScene({ elements: [...elements.map((element) => ids.has(element.id) ? newElementWith(element, { isDeleted: true }) : element), replacement], appState: { selectedElementIds: { [replacement.id]: true } }, captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    setHandwriting(null); markDirty();
+  }
 
   useEffect(() => {
     if (!message || loading) return;
@@ -219,11 +257,12 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
       </header>
       <div className="flex flex-wrap items-center gap-3 border-b border-stone-200 px-3 py-2">
         <button className="studio-button" disabled={loading} aria-expanded={!propertiesHidden} aria-controls="studio-canvas" onClick={toggleProperties}>{propertiesHidden ? "설정 펼치기" : "설정 접기"}</button>
-        <button className="studio-button" disabled={busy || loading} onClick={() => setLabelEditor({ id: null, initial: null })}>＋ 글상자 · 글씨체</button>
+        <button className="studio-button" disabled={busy || loading} onClick={() => { setHandwriting(null); setLabelEditor({ id: null, initial: null }); }}>＋ 글상자 · 글씨체</button>
+        <button className="studio-button" disabled={busy || loading || !canRecognize} onClick={() => void prepareHandwriting()}>선택 필기 정리</button>
         <button className="studio-button" disabled={busy || loading || !selectedLabel} onClick={() => {
           const element = api.current?.getSceneElements().find((item) => item.id === selectedLabel && !item.isDeleted);
           const label = readTextLabel(element?.customData);
-          if (element && label) setLabelEditor({ id: element.id, initial: label });
+          if (element && label) { setHandwriting(null); setLabelEditor({ id: element.id, initial: label }); }
         }}>선택 글상자 편집</button>
         <label className="flex items-center gap-2 text-sm"><span>선 굵기</span><input aria-label="선 굵기 슬라이더" type="range" min="0.1" max="5" step="0.1" value={Math.min(maxPenWidth, Math.max(0.1, lineWidth))} disabled={busy || loading} onChange={(event) => changeLineWidth(Number(event.target.value))} className="w-28 accent-orange-600" /><input aria-label="선 굵기 숫자" type="number" min="0.1" max="5" step="0.1" value={lineWidthInput} disabled={busy || loading} onFocus={() => { widthEditing.current = true; }} onBlur={() => { widthEditing.current = false; setLineWidthInput(String(lineWidth)); }} onChange={(event) => { setLineWidthInput(event.target.value); if (event.target.value) changeLineWidth(Number(event.target.value)); }} className="studio-field w-20 rounded border px-2 py-1" /></label>
         <span className="text-xs text-stone-500">필기 도구: 손가락으로 화면 이동 · 선택 도구: 손가락으로 선택·이동</span>
@@ -243,6 +282,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
             theme="light"
             onChange={(elements, appState) => {
               const selected = elements.filter((element) => !element.isDeleted && appState.selectedElementIds[element.id]);
+              setCanRecognize(Boolean(selectedHandwriting(elements, appState.selectedElementIds)));
               setHasPropertyTarget(hasPropertyControls(appState.activeTool.type, selected.length, Boolean(appState.editingTextElement)));
               setSelectedLabel(selected.length === 1 && selected[0].type === "image" && readTextLabel(selected[0].customData) ? selected[0].id : null);
               const strokeElement = selected.find((element) => element.type !== "text" && element.type !== "image");
@@ -260,6 +300,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           <div className="flex flex-wrap gap-2"><button className="studio-button" onClick={() => showToolProperties("freedraw")}>펜 설정</button><button className="studio-button" onClick={() => showToolProperties("rectangle")}>도형 설정</button><button className="studio-button" onClick={() => showToolProperties("text")}>텍스트 설정</button></div>
         </section> : null}
         {labelEditor ? <TextLabelPicker initial={labelEditor.initial} onApply={applyTextLabel} onClose={() => setLabelEditor(null)} /> : null}
+        {handwriting ? <HandwritingPicker image={handwriting.image} onApply={applyHandwriting} onClose={() => setHandwriting(null)} /> : null}
       </div>
     </div>
   );

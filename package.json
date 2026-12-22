@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "sync:studio": "node scripts/sync-studio.mjs",
-    "test:studio": "node --test scripts/sync-studio.test.mjs scripts/sync-notion-blog.test.mjs scripts/local-studio.test.mjs scripts/publications.test.mjs scripts/studio-text.test.mjs scripts/canvas-controls.test.mjs",
+    "test:studio": "node --test scripts/sync-studio.test.mjs scripts/sync-notion-blog.test.mjs scripts/local-studio.test.mjs scripts/publications.test.mjs scripts/studio-text.test.mjs scripts/canvas-controls.test.mjs scripts/handwriting.test.mjs scripts/handwriting-server.test.mjs",
     "dev:studio": "node scripts/dev-studio.mjs"
   },
   "dependencies": {
