@@ -109,7 +109,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
           const { data, error } = await getStudioClient()!.storage.from("studio").download(drawing.scene_path);
           if (error) throw error;
           const restored = await loadFromBlob(data!, null, null);
-          if (active) { setInitial({ ...restored, appState: { ...restored.appState, currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemFontSize: 16, penMode: true } }); setLoading(false); }
+          if (active) { setInitial({ ...restored, appState: { ...restored.appState, currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }); setLoading(false); }
         } catch {
           if (active) setMessage("그림을 불러오지 못했습니다. 연결을 확인하고 다시 열어주세요.");
         }
@@ -238,7 +238,7 @@ export default function DrawingEditor({ drawing, onClose, onSaved, onPlace }: {
         {loading ? <p className="p-8">그림을 불러오고 있습니다…</p> : (
           <Excalidraw
             excalidrawAPI={(instance) => { api.current = instance; }}
-            initialData={initial ?? { appState: { viewBackgroundColor: "#ffffff", currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemFontSize: 16, penMode: true } }}
+            initialData={initial ?? { appState: { viewBackgroundColor: "#ffffff", currentItemStrokeWidth: penWidthToStroke(defaultPenWidth), currentItemRoughness: 0, currentItemFontSize: 16, penMode: true } }}
             langCode="ko-KR"
             theme="light"
             onChange={(elements, appState) => {
